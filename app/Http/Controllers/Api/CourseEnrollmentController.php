@@ -523,6 +523,10 @@ class CourseEnrollmentController extends Controller
 
         $enrollment = Enrollment::with('payment')->findOrFail($request->enrollment_id);
 
+        if ($denied = $this->ensureEnrollmentOwner($request, $enrollment)) {
+            return $denied;
+        }
+
         if (!$enrollment->payment || $enrollment->payment->razorpay_order_id !== $request->razorpay_order_id) {
             return response()->json([
                 'success' => false,
@@ -598,11 +602,28 @@ class CourseEnrollmentController extends Controller
 
         $enrollment = Enrollment::with('payment')->findOrFail($request->enrollment_id);
 
+        if ($denied = $this->ensureEnrollmentOwner($request, $enrollment)) {
+            return $denied;
+        }
+
         if (!$enrollment->payment || $enrollment->payment->sslcommerz_tran_id !== $request->tran_id) {
             return response()->json([
                 'success' => false,
                 'message' => 'Invalid payment details.'
             ], 400);
+        }
+
+        if ($enrollment->payment->status === Payment::STATUS_COMPLETED) {
+            $bundleData = $this->buildBundleCoursesData($enrollment->fresh('payment'));
+
+            return response()->json([
+                'success'        => true,
+                'message'        => 'Payment already processed.',
+                'enrollment_id'  => $enrollment->id,
+                'bundle_id'      => $bundleData['bundle_id'] ?? null,
+                'bundle_title'   => $bundleData['bundle_title'] ?? null,
+                'bundle_courses' => $bundleData['courses'] ?? [],
+            ]);
         }
 
         $credentials = $this->credentials('sslcommerz');
@@ -621,32 +642,46 @@ class CourseEnrollmentController extends Controller
             'format' => 'json'
         ];
 
-        $url = $validationUrl . "?" . http_build_query($queryParams);
+        $httpResponse = Http::timeout(30)->get($validationUrl, $queryParams);
 
-        $ch = curl_init();
-        curl_setopt($ch, CURLOPT_URL, $url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2); // For sandbox sometimes needed
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10); // 10 seconds timeout
-        curl_setopt($ch, CURLOPT_TIMEOUT, 30); // 30 seconds total
-        $response = curl_exec($ch);
-        $error = curl_error($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-
-        if ($error) {
+        if (!$httpResponse->successful()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to verify payment with SSLCommerz. Connection error.'
+                'message' => 'Failed to verify payment with SSLCommerz.'
             ], 500);
         }
 
-        $result = json_decode($response, true);
+        $result = $httpResponse->json();
 
         $status = strtoupper($result['status'] ?? '');
 
         if ($status === 'VALID' || $status === 'SUCCESS' || $status === 'VALIDATED') {
+            $gatewayTranId = $result['tran_id'] ?? null;
+            if ($gatewayTranId !== null && $gatewayTranId !== $enrollment->payment->sslcommerz_tran_id) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Transaction ID mismatch.'
+                ], 400);
+            }
+
+            $expectedAmount = (float) $enrollment->payment->amount;
+            $gatewayAmount = isset($result['amount']) ? (float) $result['amount'] : -1.0;
+            $gatewayCurrency = strtoupper((string) ($result['currency'] ?? ''));
+
+            if (abs($gatewayAmount - $expectedAmount) > 0.01) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Payment amount mismatch.'
+                ], 400);
+            }
+
+            if ($gatewayCurrency !== 'BDT') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Payment currency mismatch.'
+                ], 400);
+            }
+
             DB::beginTransaction();
             try {
                 $enrollment->payment->update([
@@ -687,7 +722,6 @@ class CourseEnrollmentController extends Controller
         return response()->json([
             'success' => false,
             'message' => 'Payment validation failed: ' . ($result['error'] ?? 'Unknown error'),
-            'details' => $result
         ], 400);
     }
 
@@ -699,6 +733,10 @@ class CourseEnrollmentController extends Controller
         ]);
 
         $enrollment = Enrollment::with('payment')->findOrFail($request->enrollment_id);
+
+        if ($denied = $this->ensureEnrollmentOwner($request, $enrollment)) {
+            return $denied;
+        }
 
         if (!$enrollment->payment || $enrollment->payment->stripe_payment_intent_id !== $request->payment_intent_id) {
             return response()->json([
@@ -779,6 +817,10 @@ class CourseEnrollmentController extends Controller
         ]);
 
         $enrollment = Enrollment::with('payment')->findOrFail($request->enrollment_id);
+
+        if ($denied = $this->ensureEnrollmentOwner($request, $enrollment)) {
+            return $denied;
+        }
 
         if (!$enrollment->payment || $enrollment->payment->paystack_reference !== $request->reference) {
             return response()->json([
@@ -1114,9 +1156,17 @@ class CourseEnrollmentController extends Controller
         $paymentData = json_decode($response, true);
 
         if (($paymentData['status'] ?? '') === 'paid') {
-            $payment = Payment::where('mollie_payment_id', $paymentId)->first();
+            $payment = Payment::with('enrollment')->where('mollie_payment_id', $paymentId)->first();
 
-            if ($payment && $payment->status === Payment::STATUS_PENDING) {
+            if (!$payment) {
+                return response()->json(['success' => false, 'message' => 'Payment record not found.'], 404);
+            }
+
+            if ($denied = $this->ensureEnrollmentOwner($request, $payment->enrollment)) {
+                return $denied;
+            }
+
+            if ($payment->status === Payment::STATUS_PENDING) {
                 DB::beginTransaction();
                 try {
                     $payment->update(['status' => Payment::STATUS_COMPLETED]);
@@ -1160,6 +1210,10 @@ class CourseEnrollmentController extends Controller
         ]);
 
         $enrollment = Enrollment::with('payment')->findOrFail($request->enrollment_id);
+
+        if ($denied = $this->ensureEnrollmentOwner($request, $enrollment)) {
+            return $denied;
+        }
 
         if (!$enrollment->payment || $enrollment->payment->paypal_order_id !== $request->order_id) {
             return response()->json([
@@ -1513,10 +1567,18 @@ class CourseEnrollmentController extends Controller
 
         $bkashPaymentId = $request->payment_id;
 
-        $payment = Payment::where('bkash_payment_id', $bkashPaymentId)->first();
+        $payment = Payment::with('enrollment')->where('bkash_payment_id', $bkashPaymentId)->first();
 
         if (!$payment) {
             return response()->json(['success' => false, 'message' => 'bKash payment record not found.'], 404);
+        }
+
+        if ((int) $payment->enrollment_id !== (int) $request->enrollment_id) {
+            return response()->json(['success' => false, 'message' => 'Invalid enrollment for this payment.'], 400);
+        }
+
+        if ($denied = $this->ensureEnrollmentOwner($request, $payment->enrollment)) {
+            return $denied;
         }
 
         if ($payment->status === Payment::STATUS_COMPLETED) {
@@ -1673,6 +1735,23 @@ class CourseEnrollmentController extends Controller
             'session_key' => $responseData['sessionkey'] ?? null,
             'gateway_url' => $responseData['GatewayPageURL'],
         ];
+    }
+
+    /**
+     * Ensure the authenticated user owns the enrollment being verified.
+     */
+    protected function ensureEnrollmentOwner(Request $request, ?Enrollment $enrollment)
+    {
+        $user = $request->user();
+
+        if (!$user || !$enrollment || (int) $enrollment->user_id !== (int) $user->id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You are not authorized to verify this enrollment.',
+            ], 403);
+        }
+
+        return null;
     }
 
 }

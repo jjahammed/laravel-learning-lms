@@ -373,4 +373,139 @@ class SecurityAuditTest extends TestCase
         $this->assertNotNull($admin);
         $this->assertFalse(Hash::check('password', $admin->password));
     }
+
+    public function test_payment_verification_denies_non_owner(): void
+    {
+        $owner = User::factory()->create(['role' => 'student']);
+        $attacker = User::factory()->create(['role' => 'student']);
+        [, $course] = $this->createCourseWithLesson();
+
+        $enrollment = Enrollment::create([
+            'user_id' => $owner->id,
+            'course_id' => $course->id,
+            'status' => Enrollment::STATUS_PENDING,
+        ]);
+
+        $payment = Payment::create([
+            'enrollment_id' => $enrollment->id,
+            'payment_method' => Payment::PAYMENT_METHOD_SSLCOMMERZ,
+            'amount' => 100,
+            'status' => Payment::STATUS_PENDING,
+            'sslcommerz_tran_id' => 'SSLCZ_OWNER_123',
+        ]);
+        $enrollment->update(['payment_id' => $payment->id]);
+
+        Sanctum::actingAs($attacker);
+
+        $response = $this->postJson('/api/payments/sslcommerz/verify', [
+            'tran_id' => 'SSLCZ_OWNER_123',
+            'val_id' => 'VAL_123',
+            'amount' => 100,
+            'enrollment_id' => $enrollment->id,
+        ]);
+
+        $response->assertStatus(403);
+    }
+
+    public function test_sslcommerz_verify_rejects_amount_mismatch(): void
+    {
+        $student = User::factory()->create(['role' => 'student']);
+        [, $course] = $this->createCourseWithLesson();
+
+        PaymentGatewaySetting::create([
+            'identifier' => 'sslcommerz',
+            'name' => 'SSLCommerz',
+            'type' => 'online',
+            'is_enabled' => true,
+            'credentials' => [
+                'store_id' => 'test_store_id',
+                'store_password' => 'test_store_password',
+                'mode' => 'sandbox',
+            ],
+        ]);
+
+        $enrollment = Enrollment::create([
+            'user_id' => $student->id,
+            'course_id' => $course->id,
+            'status' => Enrollment::STATUS_PENDING,
+        ]);
+
+        $payment = Payment::create([
+            'enrollment_id' => $enrollment->id,
+            'payment_method' => Payment::PAYMENT_METHOD_SSLCOMMERZ,
+            'amount' => 100,
+            'status' => Payment::STATUS_PENDING,
+            'sslcommerz_tran_id' => 'SSLCZ_TEST_999',
+        ]);
+        $enrollment->update(['payment_id' => $payment->id]);
+
+        Sanctum::actingAs($student);
+
+        Http::fake([
+            'https://sandbox.sslcommerz.com/validator/api/validationserverAPI.php*' => Http::response([
+                'status' => 'VALID',
+                'tran_id' => 'SSLCZ_TEST_999',
+                'amount' => '10.00',
+                'currency' => 'BDT',
+            ], 200),
+        ]);
+
+        $this->postJson('/api/payments/sslcommerz/verify', [
+            'tran_id' => 'SSLCZ_TEST_999',
+            'val_id' => 'VAL_123',
+            'amount' => 100,
+            'enrollment_id' => $enrollment->id,
+        ])->assertStatus(400)->assertJson(['message' => 'Payment amount mismatch.']);
+    }
+
+    public function test_sslcommerz_verify_rejects_currency_mismatch(): void
+    {
+        $student = User::factory()->create(['role' => 'student']);
+        [, $course] = $this->createCourseWithLesson();
+
+        PaymentGatewaySetting::create([
+            'identifier' => 'sslcommerz',
+            'name' => 'SSLCommerz',
+            'type' => 'online',
+            'is_enabled' => true,
+            'credentials' => [
+                'store_id' => 'test_store_id',
+                'store_password' => 'test_store_password',
+                'mode' => 'sandbox',
+            ],
+        ]);
+
+        $enrollment = Enrollment::create([
+            'user_id' => $student->id,
+            'course_id' => $course->id,
+            'status' => Enrollment::STATUS_PENDING,
+        ]);
+
+        $payment = Payment::create([
+            'enrollment_id' => $enrollment->id,
+            'payment_method' => Payment::PAYMENT_METHOD_SSLCOMMERZ,
+            'amount' => 100,
+            'status' => Payment::STATUS_PENDING,
+            'sslcommerz_tran_id' => 'SSLCZ_TEST_888',
+        ]);
+        $enrollment->update(['payment_id' => $payment->id]);
+
+        Sanctum::actingAs($student);
+
+        Http::fake([
+            'https://sandbox.sslcommerz.com/validator/api/validationserverAPI.php*' => Http::response([
+                'status' => 'VALID',
+                'tran_id' => 'SSLCZ_TEST_888',
+                'amount' => '100.00',
+                'currency' => 'USD',
+            ], 200),
+        ]);
+
+        $this->postJson('/api/payments/sslcommerz/verify', [
+            'tran_id' => 'SSLCZ_TEST_888',
+            'val_id' => 'VAL_123',
+            'amount' => 100,
+            'enrollment_id' => $enrollment->id,
+        ])->assertStatus(400)->assertJson(['message' => 'Payment currency mismatch.']);
+    }
 }

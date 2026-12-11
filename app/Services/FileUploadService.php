@@ -20,6 +20,15 @@ class FileUploadService
      */
     public function uploadProfilePhoto(UploadedFile $file, string $directory = 'instructors/photos'): string
     {
+        $allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+        if (!in_array($file->getMimeType(), $allowedTypes)) {
+            throw new \Exception('Invalid image type. Allowed types: JPEG, PNG, GIF, WEBP');
+        }
+
+        if ($file->getSize() > 5 * 1024 * 1024) {
+            throw new \Exception('Profile photo size must be less than 5MB');
+        }
+
         $filename = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
         $path = $file->storeAs($directory, $filename, 'public');
         
@@ -31,6 +40,15 @@ class FileUploadService
      */
     public function uploadResume(UploadedFile $file): string
     {
+        $allowedExtensions = ['pdf', 'doc', 'docx'];
+        if (!in_array(strtolower($file->getClientOriginalExtension()), $allowedExtensions)) {
+            throw new \Exception('Invalid resume type. Allowed types: PDF, DOC, DOCX');
+        }
+
+        if ($file->getSize() > 10 * 1024 * 1024) {
+            throw new \Exception('Resume size must be less than 10MB');
+        }
+
         $filename = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
         $path = $file->storeAs('instructors/resumes', $filename, 'public');
         

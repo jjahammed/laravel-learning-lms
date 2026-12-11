@@ -1680,13 +1680,22 @@ class CourseEnrollmentController extends Controller
                         throw new \Exception('Amount mismatch.');
                     }
 
-                    $finalValId = $valId;
-                    if ($valId) {
-                        try {
-                            $validationData = $this->validateSslcommerzTransaction($valId, $tranId);
-                            $finalValId = $validationData['val_id'] ?? $valId;
-                        } catch (\Exception $validationError) {
-                        }
+                    if (!$valId) {
+                        throw new \Exception('Missing SSLCommerz validation ID.');
+                    }
+
+                    $validationData = $this->validateSslcommerzTransaction($valId, $tranId);
+                    $finalValId = $validationData['val_id'] ?? $valId;
+
+                    $validatedAmount = isset($validationData['amount']) ? (float) $validationData['amount'] : -1.0;
+                    $validatedCurrency = strtoupper((string) ($validationData['currency'] ?? ''));
+
+                    if (abs($validatedAmount - (float) $enrollment->payment->amount) > 0.01) {
+                        throw new \Exception('Validated amount mismatch.');
+                    }
+
+                    if ($validatedCurrency !== 'BDT') {
+                        throw new \Exception('Validated currency mismatch.');
                     }
 
                     $enrollment->payment->update([

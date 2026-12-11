@@ -1,9 +1,9 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "jjahammed/jjlearning-lms",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
+    "description": "JJLearning LMS - Laravel-based Learning Management System for courses, events, and assessments.",
+    "keywords": ["laravel", "lms", "e-learning", "courses"],
     "require": {
         "php": "^8.2",
         "barryvdh/laravel-dompdf": "^3.1",
