@@ -16,6 +16,7 @@ use App\Services\RevenueShareService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Stripe\Stripe;
 use Stripe\PaymentIntent;
@@ -185,6 +186,7 @@ class CourseEnrollmentController extends Controller
             } elseif ($price > 0 && $paymentMethod === Payment::PAYMENT_METHOD_SSLCOMMERZ) {
                 $credentials = $this->credentials('sslcommerz');
                 $tranId = 'SSLCZ_' . uniqid() . '_' . $user->id;
+                $sslcommerzSession = $this->createSslcommerzSession($price, $course, $user, $tranId);
 
                 $enrollment = Enrollment::firstOrCreate([
                     'user_id' => $user->id,
@@ -210,8 +212,8 @@ class CourseEnrollmentController extends Controller
                     'success' => true,
                     'tran_id' => $tranId,
                     'amount' => $price,
-                    'store_id' => $credentials['store_id'] ?? '',
-                    'store_password' => $credentials['store_password'] ?? '',
+                    'gateway_url' => $sslcommerzSession['gateway_url'],
+                    'session_key' => $sslcommerzSession['session_key'],
                     'mode' => $credentials['mode'] ?? 'sandbox',
                     'enrollment_id' => $enrollment->id,
                     'bundle_id' => $isBundle ? $course->id : null,
@@ -1597,6 +1599,71 @@ class CourseEnrollmentController extends Controller
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => 'bKash verification error: ' . $e->getMessage()], 500);
         }
+    }
+
+    /**
+     * Initialize an SSLCommerz payment session server-to-server without exposing store credentials.
+     */
+    protected function createSslcommerzSession(float $amount, $course, User $user, string $tranId): array
+    {
+        $credentials = $this->credentials('sslcommerz');
+        $storeId = $credentials['store_id'] ?? '';
+        $storePassword = $credentials['store_password'] ?? '';
+        $mode = $credentials['mode'] ?? 'sandbox';
+
+        if (empty($storeId) || empty($storePassword)) {
+            throw new \RuntimeException('SSLCommerz credentials are not configured.');
+        }
+
+        $baseUrl = $mode === 'live'
+            ? 'https://securepay.sslcommerz.com'
+            : 'https://sandbox.sslcommerz.com';
+
+        $phone = !empty(trim((string) $user->phone)) ? $user->phone : '01700000000';
+
+        $postData = [
+            'store_id' => $storeId,
+            'store_passwd' => $storePassword,
+            'total_amount' => number_format($amount, 2, '.', ''),
+            'currency' => 'BDT',
+            'tran_id' => $tranId,
+            'success_url' => route('payment.sslcommerz.callback') . '?status=success',
+            'fail_url' => route('payment.sslcommerz.callback') . '?status=fail',
+            'cancel_url' => route('payment.sslcommerz.callback') . '?status=cancel',
+            'cus_name' => $user->name,
+            'cus_email' => $user->email,
+            'cus_phone' => $phone,
+            'cus_add1' => '',
+            'cus_city' => '',
+            'cus_country' => 'Bangladesh',
+            'shipping_method' => 'NO',
+            'product_name' => 'Course Enrollment: ' . $course->title,
+            'product_category' => 'Education',
+            'product_profile' => 'general',
+        ];
+
+        $response = Http::asForm()->timeout(30)->post($baseUrl . '/gwprocess/v4/api.php', $postData);
+
+        if (!$response->successful()) {
+            throw new \RuntimeException('Failed to initialize SSLCommerz payment session.');
+        }
+
+        $responseData = $response->json();
+
+        if (!is_array($responseData)) {
+            parse_str($response->body(), $responseData);
+        }
+
+        if (($responseData['status'] ?? null) !== 'SUCCESS' || empty($responseData['GatewayPageURL'])) {
+            $errorMsg = $responseData['failedreason'] ?? $responseData['error'] ?? 'Unable to initialize SSLCommerz session.';
+            throw new \RuntimeException('SSLCommerz error: ' . $errorMsg);
+        }
+
+        return [
+            'tran_id' => $tranId,
+            'session_key' => $responseData['sessionkey'] ?? null,
+            'gateway_url' => $responseData['GatewayPageURL'],
+        ];
     }
 
 }

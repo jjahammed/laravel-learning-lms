@@ -181,7 +181,7 @@ class Course extends Model
             return null;
         }
 
-        // Generate streaming URL with the video path
-        return url('/api/video/stream?path=' . urlencode($this->intro_video));
+        // Generate streaming URL with the course ID
+        return url('/api/video/stream?course_id=' . $this->id);
     }
 }

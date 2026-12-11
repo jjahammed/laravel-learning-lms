@@ -62,8 +62,7 @@ class Lesson extends Model
 
         // If it's a local path, generate the streaming URL
         if ($this->video_path) {
-            $path = ltrim($this->video_path, '/');
-            return url('/api/video/stream?path=' . urlencode($path));
+            return url('/api/video/stream?lesson_id=' . $this->id);
         }
 
         return null;

@@ -41,7 +41,6 @@ Route::get('/categories', [CourseController::class, 'categories']);
 Route::get('/courses/{id}', [CourseController::class, 'show']);
 Route::get('/bundles', [BundleController::class, 'index']);
 Route::get('/bundles/{id}', [BundleController::class, 'show']);
-Route::get('/video/stream', [FileController::class, 'stream']);
 Route::get('/instructors', [InstructorController::class, 'index']);
 Route::get('/instructors/{id}', [InstructorController::class, 'show']);
 Route::get('/events', [EventController::class, 'index']);
@@ -97,6 +96,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::get('/user/payments/{id}/receipt', [App\Http\Controllers\Api\PaymentController::class, 'downloadReceipt']);
 
     // Course Learning & Progress
+    Route::get('/video/stream', [FileController::class, 'stream'])->name('api.video.stream');
     Route::get('/user/courses/{course}/learn', [StudentCourseController::class, 'show']);
     // ...
     Route::get('/user/courses/{course}/lessons/{lesson}', [StudentCourseController::class, 'loadLesson']);

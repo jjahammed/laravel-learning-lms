@@ -1,0 +1,350 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Course;
+use App\Models\CourseTopic;
+use App\Models\Enrollment;
+use App\Models\Lesson;
+use App\Models\Payment;
+use App\Models\PaymentGatewaySetting;
+use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class SecurityAuditTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->createTestSchema();
+    }
+
+    private function createTestSchema(): void
+    {
+        Schema::create('users', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('email')->unique();
+            $table->timestamp('email_verified_at')->nullable();
+            $table->string('password');
+            $table->string('role')->default('student');
+            $table->string('phone')->nullable();
+            $table->decimal('balance', 12, 2)->default(0);
+            $table->rememberToken();
+            $table->timestamps();
+        });
+
+        Schema::create('courses', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('instructor_id');
+            $table->string('title');
+            $table->text('description')->nullable();
+            $table->string('intro_video')->nullable();
+            $table->string('visibility')->default('public');
+            $table->string('pricing_model')->default('paid');
+            $table->decimal('regular_price', 10, 2)->default(0);
+            $table->decimal('sale_price', 10, 2)->nullable();
+            $table->string('status')->default('published');
+            $table->timestamps();
+        });
+
+        Schema::create('course_topics', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('course_id');
+            $table->string('title');
+            $table->integer('order')->default(0);
+            $table->timestamps();
+        });
+
+        Schema::create('lessons', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('course_topic_id');
+            $table->string('title');
+            $table->text('description')->nullable();
+            $table->string('video_type')->default('upload');
+            $table->string('video_url')->nullable();
+            $table->string('video_path')->nullable();
+            $table->integer('duration')->default(0);
+            $table->boolean('is_preview')->default(false);
+            $table->integer('order')->default(0);
+            $table->timestamps();
+        });
+
+        Schema::create('enrollments', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id');
+            $table->unsignedBigInteger('course_id');
+            $table->unsignedBigInteger('payment_id')->nullable();
+            $table->string('status')->default('pending');
+            $table->timestamp('enrolled_at')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('payments', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('enrollment_id')->nullable();
+            $table->unsignedBigInteger('bundle_id')->nullable();
+            $table->string('payment_method');
+            $table->decimal('amount', 10, 2)->default(0);
+            $table->string('status')->default('pending');
+            $table->string('sslcommerz_tran_id')->nullable();
+            $table->string('sslcommerz_val_id')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('payment_gateway_settings', function (Blueprint $table) {
+            $table->id();
+            $table->string('identifier')->unique();
+            $table->string('name');
+            $table->string('type')->default('online');
+            $table->json('credentials')->nullable();
+            $table->boolean('is_enabled')->default(true);
+            $table->text('offline_instructions')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('platform_settings', function (Blueprint $table) {
+            $table->id();
+            $table->string('key')->unique();
+            $table->text('value')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('bundle_courses', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('bundle_id');
+            $table->unsignedBigInteger('course_id');
+            $table->timestamps();
+        });
+
+        Schema::create('bundle_enrollments', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id');
+            $table->unsignedBigInteger('bundle_id');
+            $table->unsignedBigInteger('payment_id')->nullable();
+            $table->string('status')->default('pending');
+            $table->timestamp('enrolled_at')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('roles', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('guard_name');
+            $table->timestamps();
+        });
+
+        Schema::create('model_has_roles', function (Blueprint $table) {
+            $table->unsignedBigInteger('role_id');
+            $table->string('model_type');
+            $table->unsignedBigInteger('model_id');
+            $table->primary(['role_id', 'model_id', 'model_type']);
+        });
+    }
+
+    private function createCourseWithLesson(array $lessonOverrides = []): array
+    {
+        $instructor = User::factory()->create(['role' => 'instructor']);
+
+        $course = Course::create([
+            'instructor_id' => $instructor->id,
+            'title' => 'Security Test Course',
+            'description' => 'Course description',
+            'visibility' => 'public',
+            'pricing_model' => 'paid',
+            'regular_price' => 100,
+            'status' => 'published',
+        ]);
+
+        $topic = CourseTopic::create([
+            'course_id' => $course->id,
+            'title' => 'Module 1',
+            'order' => 1,
+        ]);
+
+        $lesson = Lesson::create(array_merge([
+            'course_topic_id' => $topic->id,
+            'title' => 'Lesson 1',
+            'video_type' => 'upload',
+            'video_path' => 'videos/lesson-1.mp4',
+            'is_preview' => false,
+            'order' => 1,
+        ], $lessonOverrides));
+
+        return [$instructor, $course, $lesson];
+    }
+
+    public function test_video_stream_requires_authentication(): void
+    {
+        [, , $lesson] = $this->createCourseWithLesson();
+
+        $response = $this->getJson('/api/video/stream?lesson_id=' . $lesson->id);
+
+        $response->assertStatus(401);
+    }
+
+    public function test_video_stream_rejects_raw_path_and_path_traversal(): void
+    {
+        $student = User::factory()->create(['role' => 'student']);
+        Sanctum::actingAs($student);
+
+        $response = $this->getJson('/api/video/stream?path=../../.env');
+
+        $response->assertStatus(400)
+            ->assertJson(['error' => 'Direct file paths are not allowed.']);
+    }
+
+    public function test_video_stream_denies_unenrolled_student_for_paid_lesson(): void
+    {
+        $student = User::factory()->create(['role' => 'student']);
+        [, , $lesson] = $this->createCourseWithLesson(['is_preview' => false]);
+
+        Sanctum::actingAs($student);
+
+        $response = $this->getJson('/api/video/stream?lesson_id=' . $lesson->id);
+
+        $response->assertStatus(403);
+    }
+
+    public function test_video_stream_denies_pending_enrollment(): void
+    {
+        $student = User::factory()->create(['role' => 'student']);
+        [, $course, $lesson] = $this->createCourseWithLesson(['is_preview' => false]);
+
+        Enrollment::create([
+            'user_id' => $student->id,
+            'course_id' => $course->id,
+            'status' => Enrollment::STATUS_PENDING,
+        ]);
+
+        Sanctum::actingAs($student);
+
+        $response = $this->getJson('/api/video/stream?lesson_id=' . $lesson->id);
+
+        $response->assertStatus(403);
+    }
+
+    public function test_video_stream_allows_enrolled_student_from_private_storage(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('videos/lesson-1.mp4', 'fake-video-bytes');
+
+        $student = User::factory()->create(['role' => 'student']);
+        [, $course, $lesson] = $this->createCourseWithLesson([
+            'video_path' => 'videos/lesson-1.mp4',
+            'is_preview' => false,
+        ]);
+
+        Enrollment::create([
+            'user_id' => $student->id,
+            'course_id' => $course->id,
+            'status' => Enrollment::STATUS_APPROVED,
+        ]);
+
+        Sanctum::actingAs($student);
+
+        $response = $this->get('/api/video/stream?lesson_id=' . $lesson->id);
+
+        $response->assertStatus(200);
+    }
+
+    public function test_video_stream_allows_preview_lesson_for_authenticated_user(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('videos/preview.mp4', 'preview-video-bytes');
+
+        $student = User::factory()->create(['role' => 'student']);
+        [, , $lesson] = $this->createCourseWithLesson([
+            'video_path' => 'videos/preview.mp4',
+            'is_preview' => true,
+        ]);
+
+        Sanctum::actingAs($student);
+
+        $response = $this->get('/api/video/stream?lesson_id=' . $lesson->id);
+
+        $response->assertStatus(200);
+    }
+
+    public function test_video_stream_blocks_traversal_in_stored_path_and_hides_filesystem_path(): void
+    {
+        Storage::fake('local');
+
+        $student = User::factory()->create(['role' => 'student']);
+        [, $course, $lesson] = $this->createCourseWithLesson([
+            'video_path' => '../../.env',
+            'is_preview' => false,
+        ]);
+
+        Enrollment::create([
+            'user_id' => $student->id,
+            'course_id' => $course->id,
+            'status' => Enrollment::STATUS_APPROVED,
+        ]);
+
+        Sanctum::actingAs($student);
+
+        $response = $this->getJson('/api/video/stream?lesson_id=' . $lesson->id);
+
+        $response->assertStatus(404)
+            ->assertJson(['error' => 'Video file not found.']);
+
+        $this->assertStringNotContainsString(storage_path(), $response->getContent());
+        $this->assertStringNotContainsString(base_path(), $response->getContent());
+    }
+
+    public function test_sslcommerz_enroll_initializes_server_to_server_and_never_exposes_store_password(): void
+    {
+        $student = User::factory()->create(['role' => 'student', 'phone' => '01711111111']);
+        [, $course] = $this->createCourseWithLesson();
+
+        PaymentGatewaySetting::create([
+            'identifier' => 'sslcommerz',
+            'name' => 'SSLCommerz',
+            'type' => 'online',
+            'is_enabled' => true,
+            'credentials' => [
+                'store_id' => 'test_store_id',
+                'store_password' => 'super_secret_store_password',
+                'mode' => 'sandbox',
+            ],
+        ]);
+
+        Http::fake([
+            'https://sandbox.sslcommerz.com/gwprocess/v4/api.php' => Http::response([
+                'status' => 'SUCCESS',
+                'sessionkey' => 'sslcz_session_123',
+                'GatewayPageURL' => 'https://sandbox.sslcommerz.com/EasyCheckOut/test-session',
+            ], 200),
+        ]);
+
+        Sanctum::actingAs($student);
+
+        $response = $this->postJson('/api/courses/' . $course->id . '/enroll', [
+            'payment_method' => Payment::PAYMENT_METHOD_SSLCOMMERZ,
+        ]);
+
+        $response->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'gateway_url' => 'https://sandbox.sslcommerz.com/EasyCheckOut/test-session',
+                'session_key' => 'sslcz_session_123',
+            ])
+            ->assertJsonMissingPath('store_password')
+            ->assertJsonMissingPath('store_id');
+
+        $this->assertStringNotContainsString('super_secret_store_password', $response->getContent());
+
+        Http::assertSent(function ($request) {
+            return $request->url() === 'https://sandbox.sslcommerz.com/gwprocess/v4/api.php'
+                && $request['store_id'] === 'test_store_id'
+                && $request['store_passwd'] === 'super_secret_store_password';
+        });
+    }
+}

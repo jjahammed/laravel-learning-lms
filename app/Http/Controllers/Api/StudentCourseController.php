@@ -603,9 +603,8 @@ class StudentCourseController extends Controller
                 $videoData['video_id'] = $matches[1];
             }
         } elseif ($lesson->video_type === 'upload' && $lesson->video_path) {
-            $videoPath = ltrim($lesson->video_path, '/');
             // Use streaming endpoint for hosted videos to support iOS/Range requests
-            $videoData['url'] = url('api/video/stream') . '?path=' . urlencode($videoPath);
+            $videoData['url'] = url('api/video/stream') . '?lesson_id=' . $lesson->id;
         }
 
         return $videoData;
