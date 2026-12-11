@@ -423,7 +423,7 @@ class CourseBuilderController extends Controller
                             'type' => 'lesson',
                             'videoType' => $lesson->video_type,
                             'videoUrl' => $lesson->video_url,
-                            'videoPath' => $lesson->video_path ? asset('storage/' . $lesson->video_path) : null,
+                            'videoPath' => $lesson->video_path ? route('api.video.stream', ['lesson_id' => $lesson->id]) : null,
                             'duration' => $lesson->duration,
                             'isPreview' => $lesson->is_preview,
                         ];
@@ -512,7 +512,7 @@ class CourseBuilderController extends Controller
             $introVideoPath = $course->intro_video;
             if ($request->hasFile('intro_video')) {
                 if ($course->intro_video) {
-                    $this->fileUploadService->deleteFile($course->intro_video);
+                    $this->fileUploadService->deleteIntroVideo($course->intro_video);
                 }
                 $introVideoPath = $this->fileUploadService->uploadIntroVideo($request->file('intro_video'));
             }
@@ -611,12 +611,16 @@ class CourseBuilderController extends Controller
                                 if ($videoFile && $videoFile instanceof \Illuminate\Http\UploadedFile) {
                                     if ($lessonId && $lesson = Lesson::find($lessonId)) {
                                         if ($lesson->video_path) {
-                                            $this->fileUploadService->deleteFile($lesson->video_path);
+                                            $this->fileUploadService->deleteLessonVideo($lesson->video_path);
                                         }
                                     }
                                     $lessonVideoPath = $this->fileUploadService->uploadLessonVideo($videoFile);
                                 } elseif (!empty($lessonData['video_path'])) {
-                                    $lessonVideoPath = str_replace(asset('storage/'), '', $lessonData['video_path']);
+                                    if (str_contains($lessonData['video_path'], '/api/video/stream') && $lessonId && $lesson = Lesson::find($lessonId)) {
+                                        $lessonVideoPath = $lesson->video_path;
+                                    } else {
+                                        $lessonVideoPath = str_replace(asset('storage/'), '', $lessonData['video_path']);
+                                    }
                                 } elseif ($lessonId && $lesson = Lesson::find($lessonId)) {
                                     $lessonVideoPath = $lesson->video_path;
                                 }
@@ -1066,7 +1070,7 @@ class CourseBuilderController extends Controller
                     })->get();
                 foreach ($lessonsToDeleteRecords as $lesson) {
                     if ($lesson->video_path) {
-                        $this->fileUploadService->deleteFile($lesson->video_path);
+                        $this->fileUploadService->deleteLessonVideo($lesson->video_path);
                     }
                 }
                 Lesson::whereIn('id', $lessonsToDelete)
@@ -1143,7 +1147,7 @@ class CourseBuilderController extends Controller
                 $this->fileUploadService->deleteFile($featuredImagePath);
             }
             if (isset($introVideoPath) && $introVideoPath !== $course->intro_video) {
-                $this->fileUploadService->deleteFile($introVideoPath);
+                $this->fileUploadService->deleteIntroVideo($introVideoPath);
             }
 
             if ($request->expectsJson() || $request->ajax()) {
@@ -1162,7 +1166,7 @@ class CourseBuilderController extends Controller
                 $this->fileUploadService->deleteFile($featuredImagePath);
             }
             if (isset($introVideoPath) && $introVideoPath !== $course->intro_video) {
-                $this->fileUploadService->deleteFile($introVideoPath);
+                $this->fileUploadService->deleteIntroVideo($introVideoPath);
             }
 
             if ($request->expectsJson() || $request->ajax()) {

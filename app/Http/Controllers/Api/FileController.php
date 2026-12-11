@@ -41,6 +41,7 @@ class FileController extends Controller
             }
 
             $relativePath = $lesson->video_path;
+            $disks = ['local'];
         } else {
             $course = Course::find($validated['course_id']);
 
@@ -53,9 +54,10 @@ class FileController extends Controller
             }
 
             $relativePath = $course->intro_video;
+            $disks = ['public', 'local'];
         }
 
-        $resolvedFile = $this->resolveSafeStoragePath($relativePath);
+        $resolvedFile = $this->resolveSafeStoragePath($relativePath, $disks);
 
         if (!$resolvedFile) {
             return response()->json(['error' => 'Video file not found.'], 404);
@@ -108,9 +110,11 @@ class FileController extends Controller
     }
 
     /**
-     * Resolve a relative storage path within private or public storage without allowing directory traversal.
+     * Resolve a relative storage path within allowed disks without allowing directory traversal.
+     *
+     * @param  array<int, string>  $disks
      */
-    protected function resolveSafeStoragePath(string $storedPath): ?string
+    protected function resolveSafeStoragePath(string $storedPath, array $disks = ['local']): ?string
     {
         $normalized = str_replace('\\', '/', trim($storedPath));
         $normalized = ltrim($normalized, '/');
@@ -123,7 +127,7 @@ class FileController extends Controller
             return null;
         }
 
-        foreach (['local', 'public'] as $diskName) {
+        foreach ($disks as $diskName) {
             $disk = Storage::disk($diskName);
             $root = realpath($disk->path(''));
 

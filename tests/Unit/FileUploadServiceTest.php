@@ -34,4 +34,21 @@ class FileUploadServiceTest extends TestCase
 
         $service->uploadResume($file);
     }
+
+    public function test_upload_and_delete_lesson_video_uses_private_local_disk(): void
+    {
+        Storage::fake('local');
+        Storage::fake('public');
+        $service = new FileUploadService();
+
+        $file = UploadedFile::fake()->create('lesson.mp4', 100, 'video/mp4');
+        $path = $service->uploadLessonVideo($file);
+
+        Storage::disk('local')->assertExists($path);
+        Storage::disk('public')->assertMissing($path);
+
+        $service->deleteLessonVideo($path);
+
+        Storage::disk('local')->assertMissing($path);
+    }
 }

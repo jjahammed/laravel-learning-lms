@@ -508,4 +508,29 @@ class SecurityAuditTest extends TestCase
             'enrollment_id' => $enrollment->id,
         ])->assertStatus(400)->assertJson(['message' => 'Payment currency mismatch.']);
     }
+
+    public function test_video_stream_does_not_serve_lesson_video_from_public_disk(): void
+    {
+        Storage::fake('local');
+        Storage::fake('public');
+        Storage::disk('public')->put('courses/videos/lessons/leaked.mp4', 'public-video-bytes');
+
+        $student = User::factory()->create(['role' => 'student']);
+        [, $course, $lesson] = $this->createCourseWithLesson([
+            'video_path' => 'courses/videos/lessons/leaked.mp4',
+            'is_preview' => false,
+        ]);
+
+        Enrollment::create([
+            'user_id' => $student->id,
+            'course_id' => $course->id,
+            'status' => Enrollment::STATUS_APPROVED,
+        ]);
+
+        Sanctum::actingAs($student);
+
+        $this->getJson('/api/video/stream?lesson_id=' . $lesson->id)
+            ->assertStatus(404)
+            ->assertJson(['error' => 'Video file not found.']);
+    }
 }

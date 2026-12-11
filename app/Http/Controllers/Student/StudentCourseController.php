@@ -825,8 +825,7 @@ class StudentCourseController extends Controller
                 $videoData['embed_url'] = 'https://player.vimeo.com/video/' . $matches[1];
             }
         } elseif ($lesson->video_type === 'upload' && $lesson->video_path) {
-            $videoPath = ltrim($lesson->video_path, '/');
-            $videoData['url'] = asset('storage/' . $videoPath);
+            $videoData['url'] = route('api.video.stream', ['lesson_id' => $lesson->id]);
         }
         
         return $videoData;

@@ -119,7 +119,7 @@ class FileUploadService
         }
 
         $filename = time() . '_' . Str::random(10) . '.' . $file->getClientOriginalExtension();
-        $path = $file->storeAs('courses/videos/lessons', $filename, 'public');
+        $path = $file->storeAs('courses/videos/lessons', $filename, 'local');
         
         return $path;
     }
@@ -254,11 +254,32 @@ class FileUploadService
     /**
      * Delete old file if exists
      */
-    public function deleteFile(?string $filepath): void
+    public function deleteFile(?string $filepath, string $disk = 'public'): void
     {
-        if ($filepath && Storage::disk('public')->exists($filepath)) {
-            Storage::disk('public')->delete($filepath);
+        if ($filepath && Storage::disk($disk)->exists($filepath)) {
+            Storage::disk($disk)->delete($filepath);
         }
+    }
+
+    /**
+     * Delete a lesson video from private storage (and clean up any legacy public copy).
+     */
+    public function deleteLessonVideo(?string $filepath): void
+    {
+        if (!$filepath) {
+            return;
+        }
+
+        $this->deleteFile($filepath, 'local');
+        $this->deleteFile($filepath, 'public');
+    }
+
+    /**
+     * Delete a course intro video from public storage.
+     */
+    public function deleteIntroVideo(?string $filepath): void
+    {
+        $this->deleteFile($filepath, 'public');
     }
 }
 

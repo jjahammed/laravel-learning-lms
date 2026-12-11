@@ -183,7 +183,7 @@
                                                                                             <a href="javascript:void(0)"
                                                                                                 class="lesson-preview-play"
                                                                                                 data-video-type="{{ $lesson->video_type }}"
-                                                                                                data-video-url="{{ $lesson->video_type === 'url' ? $lesson->video_url : asset('storage/' . $lesson->video_path) }}"
+                                                                                                data-video-url="{{ $lesson->video_type === 'url' ? $lesson->video_url : route('api.video.stream', ['lesson_id' => $lesson->id]) }}"
                                                                                                 data-lesson-title="{{ $lesson->title }}"
                                                                                                 style="cursor: pointer; text-decoration: none;">
                                                                                                 <i

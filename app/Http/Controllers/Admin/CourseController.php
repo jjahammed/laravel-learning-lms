@@ -282,6 +282,7 @@ class CourseController extends Controller
                 // Delete lessons and their videos
                 foreach ($topic->lessons as $lesson) {
                     if ($lesson->video_path) {
+                        Storage::disk('local')->delete($lesson->video_path);
                         Storage::disk('public')->delete($lesson->video_path);
                     }
                     $lesson->progress()->delete();
