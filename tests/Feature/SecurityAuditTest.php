@@ -10,6 +10,7 @@ use App\Models\Payment;
 use App\Models\PaymentGatewaySetting;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -145,6 +146,11 @@ class SecurityAuditTest extends TestCase
             $table->string('model_type');
             $table->unsignedBigInteger('model_id');
             $table->primary(['role_id', 'model_id', 'model_type']);
+        });
+
+        Schema::table('users', function (Blueprint $table) {
+            $table->boolean('is_approved')->default(true);
+            $table->text('bio')->nullable();
         });
     }
 
@@ -346,5 +352,25 @@ class SecurityAuditTest extends TestCase
                 && $request['store_id'] === 'test_store_id'
                 && $request['store_passwd'] === 'super_secret_store_password';
         });
+    }
+
+    public function test_admin_seeder_skips_in_production_environment(): void
+    {
+        $this->app->detectEnvironment(fn () => 'production');
+
+        (new \Database\Seeders\AdminSeeder())->run();
+
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_admin_seeder_does_not_use_default_password_in_testing(): void
+    {
+        $this->app->detectEnvironment(fn () => 'testing');
+
+        (new \Database\Seeders\AdminSeeder())->run();
+
+        $admin = User::where('email', 'admin@jjlearning.com')->first();
+        $this->assertNotNull($admin);
+        $this->assertFalse(Hash::check('password', $admin->password));
     }
 }

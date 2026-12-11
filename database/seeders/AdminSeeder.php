@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 
 class AdminSeeder extends Seeder
@@ -15,13 +16,21 @@ class AdminSeeder extends Seeder
      */
     public function run(): void
     {
+        if (!app()->environment(['local', 'testing'])) {
+            $this->command?->warn('AdminSeeder is restricted to local and testing environments.');
+            return;
+        }
+
+        $adminPassword = env('ADMIN_SEED_PASSWORD') ?: Str::password(16);
+        $demoPassword = env('DEMO_USER_PASSWORD') ?: Str::password(16);
+
         $accounts = [
             [
                 'email' => 'admin@jjlearning.com',
                 'name' => 'Admin User',
                 'email_verified_at' => now(),
                 'role' => 'admin',
-                'password' => 'password',
+                'password' => $adminPassword,
                 'is_approved' => true,
                 'spatie_role' => 'admin',
                 'meta' => [],
@@ -31,7 +40,7 @@ class AdminSeeder extends Seeder
                 'name' => 'Demo Instructor',
                 'email_verified_at' => now(),
                 'role' => 'instructor',
-                'password' => 'password',
+                'password' => $demoPassword,
                 'is_approved' => true,
                 'spatie_role' => 'instructor',
                 'meta' => [
@@ -43,7 +52,7 @@ class AdminSeeder extends Seeder
                 'name' => 'Demo Student',
                 'email_verified_at' => now(),
                 'role' => 'student',
-                'password' => 'password',
+                'password' => $demoPassword,
                 'is_approved' => true,
                 'spatie_role' => 'student',
                 'meta' => [],
@@ -68,13 +77,11 @@ class AdminSeeder extends Seeder
                 $user->assignRole($spatieRole);
             }
 
-            $this->command->info(sprintf(
-                '%s user ensured: %s / %s',
+            $this->command?->info(sprintf(
+                '%s user ensured: %s',
                 ucfirst($account['role']),
-                $account['email'],
-                $account['password']
+                $account['email']
             ));
         }
     }
 }
-

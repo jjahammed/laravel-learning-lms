@@ -38,7 +38,6 @@ class FinalController extends SetupController
                     'name' => $user->name,
                     'email' => $user->email,
                     'role' => ucfirst($user->role),
-                    'password' => 'password',
                 ];
             });
 

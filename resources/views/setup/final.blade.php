@@ -43,14 +43,13 @@
     @if ($demoUsers->isNotEmpty())
         <section class="setup-block demo-table">
             <h3 class="setup-heading">Demo accounts (seeded)</h3>
-            <p class="setup-actions-note">All demo accounts are created with the password <code>password</code>.</p>
+            <p class="setup-actions-note">Seeded accounts use the passwords configured in <code>ADMIN_SEED_PASSWORD</code> / <code>DEMO_USER_PASSWORD</code> (or generated random passwords).</p>
             <table class="setup-table">
                 <thead>
                     <tr>
                         <th>Name</th>
                         <th>Role</th>
                         <th>Email</th>
-                        <th>Password</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -59,7 +58,6 @@
                             <td>{{ $user['name'] }}</td>
                             <td>{{ $user['role'] }}</td>
                             <td><code>{{ $user['email'] }}</code></td>
-                            <td><code>{{ $user['password'] }}</code></td>
                         </tr>
                     @endforeach
                 </tbody>

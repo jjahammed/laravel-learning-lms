@@ -11,9 +11,8 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call([
+        $seeders = [
             RoleSeeder::class,
-            AdminSeeder::class,
             PaymentGatewaySettingSeeder::class,
             PlatformSettingSeeder::class,
             CourseCategorySeeder::class,
@@ -23,6 +22,12 @@ class DatabaseSeeder extends Seeder
             MenuSeeder::class,
             FrontendSettingSeeder::class,
             CustomPageSeeder::class,
-        ]);
+        ];
+
+        if (app()->environment(['local', 'testing'])) {
+            array_splice($seeders, 1, 0, [AdminSeeder::class]);
+        }
+
+        $this->call($seeders);
     }
 }
