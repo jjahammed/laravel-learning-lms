@@ -1,9 +1,18 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "jjahammed/jjlearning-lms",
+    "name": "jjahammed/laravel-learning-lms",
     "type": "project",
-    "description": "JJLearning LMS - Laravel-based Learning Management System for courses, events, and assessments.",
-    "keywords": ["laravel", "lms", "e-learning", "courses"],
+    "description": "A feature-rich Laravel-based Learning Management System for managing courses, instructors, students, events, assessments, and online payments.",
+    "keywords": [
+        "laravel",
+        "php",
+        "learning-management-system",
+        "lms",
+        "e-learning",
+        "online-courses",
+        "education",
+        "course-management"
+    ],
     "require": {
         "php": "^8.2",
         "barryvdh/laravel-dompdf": "^3.1",
