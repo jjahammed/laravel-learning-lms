@@ -71,4 +71,31 @@ class FileUploadServiceTest extends TestCase
         Storage::disk('local')->assertExists($assignment['file_path']);
         Storage::disk('public')->assertMissing($assignment['file_path']);
     }
+
+    public function test_upload_rejects_spoofed_extension_with_disallowed_mime(): void
+    {
+        Storage::fake('local');
+        $service = new FileUploadService();
+
+        // Client names it .mp4, but MIME/content is PHP
+        $spoofed = UploadedFile::fake()->create('evil.mp4', 10, 'application/x-php');
+
+        $this->expectException(\Exception::class);
+        $this->expectExceptionMessage('Invalid video type');
+
+        $service->uploadLessonVideo($spoofed);
+    }
+
+    public function test_stored_filename_does_not_use_client_original_name(): void
+    {
+        Storage::fake('local');
+        $service = new FileUploadService();
+
+        $file = UploadedFile::fake()->create('my-secret-client-name.pdf', 10, 'application/pdf');
+        $result = $service->uploadAssignmentSubmissionFile($file);
+
+        $this->assertSame('my-secret-client-name.pdf', $result['original_filename']);
+        $this->assertStringNotContainsString('my-secret-client-name', $result['file_path']);
+        $this->assertStringEndsWith('.pdf', $result['file_path']);
+    }
 }

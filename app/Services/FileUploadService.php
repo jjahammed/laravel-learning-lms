@@ -20,19 +20,16 @@ class FileUploadService
      */
     public function uploadProfilePhoto(UploadedFile $file, string $directory = 'instructors/photos'): string
     {
-        $allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
-        if (!in_array($file->getMimeType(), $allowedTypes)) {
-            throw new \Exception('Invalid image type. Allowed types: JPEG, PNG, GIF, WEBP');
-        }
+        $filename = $this->validateAndGenerateFilename(
+            $file,
+            ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'],
+            ['jpg', 'jpeg', 'png', 'gif', 'webp'],
+            5 * 1024 * 1024,
+            'Invalid image type. Allowed types: JPEG, PNG, GIF, WEBP',
+            'Profile photo size must be less than 5MB'
+        );
 
-        if ($file->getSize() > 5 * 1024 * 1024) {
-            throw new \Exception('Profile photo size must be less than 5MB');
-        }
-
-        $filename = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-        $path = $file->storeAs($directory, $filename, 'public');
-        
-        return $path;
+        return $file->storeAs($directory, $filename, 'public');
     }
 
     /**
@@ -40,19 +37,20 @@ class FileUploadService
      */
     public function uploadResume(UploadedFile $file): string
     {
-        $allowedExtensions = ['pdf', 'doc', 'docx'];
-        if (!in_array(strtolower($file->getClientOriginalExtension()), $allowedExtensions)) {
-            throw new \Exception('Invalid resume type. Allowed types: PDF, DOC, DOCX');
-        }
+        $filename = $this->validateAndGenerateFilename(
+            $file,
+            [
+                'application/pdf',
+                'application/msword',
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            ],
+            ['pdf', 'doc', 'docx'],
+            10 * 1024 * 1024,
+            'Invalid resume type. Allowed types: PDF, DOC, DOCX',
+            'Resume size must be less than 10MB'
+        );
 
-        if ($file->getSize() > 10 * 1024 * 1024) {
-            throw new \Exception('Resume size must be less than 10MB');
-        }
-
-        $filename = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-        $path = $file->storeAs('instructors/resumes', $filename, 'public');
-        
-        return $path;
+        return $file->storeAs('instructors/resumes', $filename, 'public');
     }
 
     /**
@@ -60,20 +58,16 @@ class FileUploadService
      */
     public function uploadCourseImage(UploadedFile $file): string
     {
-        $allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
-        if (!in_array($file->getMimeType(), $allowedTypes)) {
-            throw new \Exception('Invalid image type. Allowed types: JPEG, PNG, GIF, WEBP');
-        }
+        $filename = $this->validateAndGenerateFilename(
+            $file,
+            ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'],
+            ['jpg', 'jpeg', 'png', 'gif', 'webp'],
+            5 * 1024 * 1024,
+            'Invalid image type. Allowed types: JPEG, PNG, GIF, WEBP',
+            'Image size must be less than 5MB'
+        );
 
-        $maxSize = 5 * 1024 * 1024; // 5MB
-        if ($file->getSize() > $maxSize) {
-            throw new \Exception('Image size must be less than 5MB');
-        }
-
-        $filename = time() . '_' . Str::random(10) . '.' . $file->getClientOriginalExtension();
-        $path = $file->storeAs('courses/images', $filename, 'public');
-        
-        return $path;
+        return $file->storeAs('courses/images', $filename, 'public');
     }
 
     /**
@@ -81,23 +75,16 @@ class FileUploadService
      */
     public function uploadIntroVideo(UploadedFile $file): string
     {
-        $allowedTypes = ['video/mp4', 'video/avi', 'video/quicktime', 'video/webm', 'video/x-msvideo'];
-        $allowedExtensions = ['mp4', 'avi', 'mov', 'webm'];
-        
-        if (!in_array($file->getMimeType(), $allowedTypes) && 
-            !in_array(strtolower($file->getClientOriginalExtension()), $allowedExtensions)) {
-            throw new \Exception('Invalid video type. Allowed types: MP4, AVI, MOV, WEBM');
-        }
+        $filename = $this->validateAndGenerateFilename(
+            $file,
+            ['video/mp4', 'video/avi', 'video/quicktime', 'video/webm', 'video/x-msvideo'],
+            ['mp4', 'avi', 'mov', 'webm'],
+            500 * 1024 * 1024,
+            'Invalid video type. Allowed types: MP4, AVI, MOV, WEBM',
+            'Video size must be less than 500MB'
+        );
 
-        $maxSize = 500 * 1024 * 1024; // 500MB
-        if ($file->getSize() > $maxSize) {
-            throw new \Exception('Video size must be less than 500MB');
-        }
-
-        $filename = time() . '_' . Str::random(10) . '.' . $file->getClientOriginalExtension();
-        $path = $file->storeAs('courses/videos/intro', $filename, 'public');
-        
-        return $path;
+        return $file->storeAs('courses/videos/intro', $filename, 'public');
     }
 
     /**
@@ -105,23 +92,16 @@ class FileUploadService
      */
     public function uploadLessonVideo(UploadedFile $file): string
     {
-        $allowedTypes = ['video/mp4', 'video/avi', 'video/quicktime', 'video/webm', 'video/x-msvideo'];
-        $allowedExtensions = ['mp4', 'avi', 'mov', 'webm'];
-        
-        if (!in_array($file->getMimeType(), $allowedTypes) && 
-            !in_array(strtolower($file->getClientOriginalExtension()), $allowedExtensions)) {
-            throw new \Exception('Invalid video type. Allowed types: MP4, AVI, MOV, WEBM');
-        }
+        $filename = $this->validateAndGenerateFilename(
+            $file,
+            ['video/mp4', 'video/avi', 'video/quicktime', 'video/webm', 'video/x-msvideo'],
+            ['mp4', 'avi', 'mov', 'webm'],
+            500 * 1024 * 1024,
+            'Invalid video type. Allowed types: MP4, AVI, MOV, WEBM',
+            'Video size must be less than 500MB'
+        );
 
-        $maxSize = 500 * 1024 * 1024; // 500MB
-        if ($file->getSize() > $maxSize) {
-            throw new \Exception('Video size must be less than 500MB');
-        }
-
-        $filename = time() . '_' . Str::random(10) . '.' . $file->getClientOriginalExtension();
-        $path = $file->storeAs('courses/videos/lessons', $filename, 'local');
-        
-        return $path;
+        return $file->storeAs('courses/videos/lessons', $filename, 'local');
     }
 
     /**
@@ -129,31 +109,26 @@ class FileUploadService
      */
     public function uploadAssignmentFile(UploadedFile $file): array
     {
-        $allowedTypes = [
-            'application/pdf',
-            'application/msword',
-            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-            'application/vnd.ms-powerpoint',
-            'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-            'application/zip',
-            'application/x-zip-compressed',
-            'text/plain',
-        ];
-        $allowedExtensions = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'zip', 'txt'];
-        
-        if (!in_array($file->getMimeType(), $allowedTypes) && 
-            !in_array(strtolower($file->getClientOriginalExtension()), $allowedExtensions)) {
-            throw new \Exception('Invalid file type. Allowed types: PDF, DOC, DOCX, PPT, PPTX, ZIP, TXT');
-        }
+        $filename = $this->validateAndGenerateFilename(
+            $file,
+            [
+                'application/pdf',
+                'application/msword',
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'application/vnd.ms-powerpoint',
+                'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                'application/zip',
+                'application/x-zip-compressed',
+                'text/plain',
+            ],
+            ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'zip', 'txt'],
+            10 * 1024 * 1024,
+            'Invalid file type. Allowed types: PDF, DOC, DOCX, PPT, PPTX, ZIP, TXT',
+            'File size must be less than 10MB'
+        );
 
-        $maxSize = 10 * 1024 * 1024; // 10MB
-        if ($file->getSize() > $maxSize) {
-            throw new \Exception('File size must be less than 10MB');
-        }
-
-        $filename = time() . '_' . Str::random(10) . '_' . $file->getClientOriginalName();
         $path = $file->storeAs('courses/assignments', $filename, 'local');
-        
+
         return [
             'file_path' => $path,
             'original_filename' => $file->getClientOriginalName(),
@@ -167,23 +142,16 @@ class FileUploadService
      */
     public function uploadReceipt(UploadedFile $file): string
     {
-        $allowedTypes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'];
-        $allowedExtensions = ['pdf', 'jpg', 'jpeg', 'png'];
-        
-        if (!in_array($file->getMimeType(), $allowedTypes) && 
-            !in_array(strtolower($file->getClientOriginalExtension()), $allowedExtensions)) {
-            throw new \Exception('Invalid file type. Allowed types: PDF, JPG, JPEG, PNG');
-        }
+        $filename = $this->validateAndGenerateFilename(
+            $file,
+            ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'],
+            ['pdf', 'jpg', 'jpeg', 'png'],
+            5 * 1024 * 1024,
+            'Invalid file type. Allowed types: PDF, JPG, JPEG, PNG',
+            'File size must be less than 5MB'
+        );
 
-        $maxSize = 5 * 1024 * 1024;
-        if ($file->getSize() > $maxSize) {
-            throw new \Exception('File size must be less than 5MB');
-        }
-
-        $filename = time() . '_' . Str::random(10) . '.' . $file->getClientOriginalExtension();
-        $path = $file->storeAs('receipts', $filename, 'local');
-        
-        return $path;
+        return $file->storeAs('receipts', $filename, 'local');
     }
 
     /**
@@ -191,22 +159,16 @@ class FileUploadService
      */
     public function uploadBrandAsset(UploadedFile $file, string $directory = 'branding'): string
     {
-        $allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/svg+xml', 'image/webp'];
-        $allowedExtensions = ['jpg', 'jpeg', 'png', 'svg', 'webp'];
+        $filename = $this->validateAndGenerateFilename(
+            $file,
+            ['image/jpeg', 'image/jpg', 'image/png', 'image/svg+xml', 'image/webp'],
+            ['jpg', 'jpeg', 'png', 'svg', 'webp'],
+            3 * 1024 * 1024,
+            'Invalid image type. Allowed types: JPG, JPEG, PNG, SVG, WEBP',
+            'Image size must be less than 3MB'
+        );
 
-        if (!in_array($file->getMimeType(), $allowedTypes) && !in_array(strtolower($file->getClientOriginalExtension()), $allowedExtensions)) {
-            throw new \Exception('Invalid image type. Allowed types: JPG, JPEG, PNG, SVG, WEBP');
-        }
-
-        $maxSize = 3 * 1024 * 1024;
-        if ($file->getSize() > $maxSize) {
-            throw new \Exception('Image size must be less than 3MB');
-        }
-
-        $filename = time() . '_' . Str::random(10) . '.' . $file->getClientOriginalExtension();
-        $path = $file->storeAs("branding/{$directory}", $filename, 'public');
-
-        return $path;
+        return $file->storeAs("branding/{$directory}", $filename, 'public');
     }
 
     /**
@@ -214,41 +176,61 @@ class FileUploadService
      */
     public function uploadAssignmentSubmissionFile(UploadedFile $file): array
     {
-        $allowedTypes = [
-            'application/pdf',
-            'application/msword',
-            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-            'application/vnd.ms-powerpoint',
-            'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-            'application/zip',
-            'application/x-zip-compressed',
-            'text/plain',
-            'image/jpeg',
-            'image/jpg',
-            'image/png',
-            'image/gif',
-        ];
-        $allowedExtensions = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'zip', 'txt', 'jpg', 'jpeg', 'png', 'gif'];
-        
-        if (!in_array($file->getMimeType(), $allowedTypes) && 
-            !in_array(strtolower($file->getClientOriginalExtension()), $allowedExtensions)) {
-            throw new \Exception('Invalid file type. Allowed types: PDF, DOC, DOCX, PPT, PPTX, ZIP, TXT, JPG, JPEG, PNG, GIF');
-        }
+        $filename = $this->validateAndGenerateFilename(
+            $file,
+            [
+                'application/pdf',
+                'application/msword',
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'application/vnd.ms-powerpoint',
+                'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                'application/zip',
+                'application/x-zip-compressed',
+                'text/plain',
+                'image/jpeg',
+                'image/jpg',
+                'image/png',
+                'image/gif',
+            ],
+            ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'zip', 'txt', 'jpg', 'jpeg', 'png', 'gif'],
+            10 * 1024 * 1024,
+            'Invalid file type. Allowed types: PDF, DOC, DOCX, PPT, PPTX, ZIP, TXT, JPG, JPEG, PNG, GIF',
+            'File size must be less than 10MB'
+        );
 
-        $maxSize = 10 * 1024 * 1024;
-        if ($file->getSize() > $maxSize) {
-            throw new \Exception('File size must be less than 10MB');
-        }
-
-        $filename = time() . '_' . Str::random(10) . '_' . $file->getClientOriginalName();
         $path = $file->storeAs('assignment-submissions', $filename, 'local');
-        
+
         return [
             'file_path' => $path,
             'original_filename' => $file->getClientOriginalName(),
             'file_size' => (string) $file->getSize(),
             'mime_type' => $file->getMimeType(),
         ];
+    }
+
+    /**
+     * Validate MIME type, server-detected extension, and file size, then return a safe generated filename.
+     */
+    protected function validateAndGenerateFilename(
+        UploadedFile $file,
+        array $allowedTypes,
+        array $allowedExtensions,
+        int $maxBytes,
+        string $typeError,
+        string $sizeError
+    ): string {
+        $mimeType = (string) $file->getMimeType();
+        $extension = strtolower((string) ($file->extension() ?? ''));
+
+        if (!in_array($mimeType, $allowedTypes, true) || !in_array($extension, $allowedExtensions, true)) {
+            throw new \Exception($typeError);
+        }
+
+        if ($file->getSize() > $maxBytes) {
+            throw new \Exception($sizeError);
+        }
+
+        return time() . '_' . Str::random(10) . '.' . $extension;
     }
 
     /**
@@ -295,4 +277,3 @@ class FileUploadService
         $this->deleteFile($filepath, 'public');
     }
 }
-
