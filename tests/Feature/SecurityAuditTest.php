@@ -2,6 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\Assignment;
+use App\Models\AssignmentFile;
+use App\Models\AssignmentSubmission;
+use App\Models\AssignmentSubmissionFile;
 use App\Models\Course;
 use App\Models\CourseTopic;
 use App\Models\Enrollment;
@@ -94,6 +98,7 @@ class SecurityAuditTest extends TestCase
             $table->string('payment_method');
             $table->decimal('amount', 10, 2)->default(0);
             $table->string('status')->default('pending');
+            $table->string('receipt_file')->nullable();
             $table->string('sslcommerz_tran_id')->nullable();
             $table->string('sslcommerz_val_id')->nullable();
             $table->timestamps();
@@ -152,11 +157,50 @@ class SecurityAuditTest extends TestCase
             $table->boolean('is_approved')->default(true);
             $table->text('bio')->nullable();
         });
+
+        Schema::create('assignments', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('course_topic_id');
+            $table->string('title');
+            $table->text('description')->nullable();
+            $table->text('instructions')->nullable();
+            $table->integer('order')->default(0);
+            $table->timestamps();
+        });
+
+        Schema::create('assignment_files', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('assignment_id');
+            $table->string('file_path');
+            $table->string('original_filename')->nullable();
+            $table->string('file_size')->nullable();
+            $table->string('mime_type')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('assignment_submissions', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('assignment_id');
+            $table->unsignedBigInteger('user_id');
+            $table->unsignedBigInteger('enrollment_id')->nullable();
+            $table->string('status')->default('submitted');
+            $table->timestamps();
+        });
+
+        Schema::create('assignment_submission_files', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('assignment_submission_id');
+            $table->string('file_path');
+            $table->string('original_filename')->nullable();
+            $table->string('file_size')->nullable();
+            $table->string('mime_type')->nullable();
+            $table->timestamps();
+        });
     }
 
     private function createCourseWithLesson(array $lessonOverrides = []): array
     {
-        $instructor = User::factory()->create(['role' => 'instructor']);
+        $instructor = User::factory()->create(['role' => 'instructor', 'is_approved' => true]);
 
         $course = Course::create([
             'instructor_id' => $instructor->id,
@@ -532,5 +576,131 @@ class SecurityAuditTest extends TestCase
         $this->getJson('/api/video/stream?lesson_id=' . $lesson->id)
             ->assertStatus(404)
             ->assertJson(['error' => 'Video file not found.']);
+    }
+
+    public function test_assignment_submission_download_authorization(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('assignment-submissions/student-work.pdf', 'pdf-bytes');
+
+        [$instructor, $course] = $this->createCourseWithLesson();
+        $topic = CourseTopic::where('course_id', $course->id)->first();
+        $student = User::factory()->create(['role' => 'student']);
+        $otherUser = User::factory()->create(['role' => 'student']);
+
+        $assignment = Assignment::create([
+            'course_topic_id' => $topic->id,
+            'title' => 'Assignment 1',
+            'order' => 1,
+        ]);
+
+        $submission = AssignmentSubmission::create([
+            'assignment_id' => $assignment->id,
+            'user_id' => $student->id,
+        ]);
+
+        $file = AssignmentSubmissionFile::create([
+            'assignment_submission_id' => $submission->id,
+            'file_path' => 'assignment-submissions/student-work.pdf',
+            'original_filename' => 'student-work.pdf',
+        ]);
+
+        $url = '/api/files/assignment-submissions/' . $file->id;
+
+        // Unauthenticated
+        $this->getJson($url)->assertStatus(401);
+
+        // Other user denied
+        Sanctum::actingAs($otherUser);
+        $this->getJson($url)->assertStatus(403);
+
+        // Student owner allowed
+        Sanctum::actingAs($student);
+        $this->get($url)->assertStatus(200);
+
+        // Unapproved instructor denied
+        $unapprovedInstructor = User::factory()->create(['role' => 'instructor', 'is_approved' => false]);
+        $course->update(['instructor_id' => $unapprovedInstructor->id]);
+        Sanctum::actingAs($unapprovedInstructor);
+        $this->getJson($url)->assertStatus(403);
+
+        // Approved course instructor allowed
+        $course->update(['instructor_id' => $instructor->id]);
+        Sanctum::actingAs($instructor);
+        $this->get($url)->assertStatus(200);
+    }
+
+    public function test_payment_receipt_download_authorization(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('receipts/my-receipt.pdf', 'receipt-bytes');
+
+        [, $course] = $this->createCourseWithLesson();
+        $owner = User::factory()->create(['role' => 'student']);
+        $otherUser = User::factory()->create(['role' => 'student']);
+
+        $enrollment = Enrollment::create([
+            'user_id' => $owner->id,
+            'course_id' => $course->id,
+            'status' => Enrollment::STATUS_PENDING,
+        ]);
+
+        $payment = Payment::create([
+            'enrollment_id' => $enrollment->id,
+            'payment_method' => Payment::PAYMENT_METHOD_OFFLINE,
+            'amount' => 100,
+            'status' => Payment::STATUS_PENDING,
+            'receipt_file' => 'receipts/my-receipt.pdf',
+        ]);
+
+        $url = '/api/files/receipts/' . $payment->id;
+
+        // Unauthenticated
+        $this->getJson($url)->assertStatus(401);
+
+        // Other user denied
+        Sanctum::actingAs($otherUser);
+        $this->getJson($url)->assertStatus(403);
+
+        // Payment owner allowed
+        Sanctum::actingAs($owner);
+        $this->get($url)->assertStatus(200);
+    }
+
+    public function test_assignment_material_download_requires_enrollment(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('courses/assignments/guide.pdf', 'guide-bytes');
+
+        [, $course] = $this->createCourseWithLesson();
+        $topic = CourseTopic::where('course_id', $course->id)->first();
+        $enrolledStudent = User::factory()->create(['role' => 'student']);
+        $unenrolledStudent = User::factory()->create(['role' => 'student']);
+
+        Enrollment::create([
+            'user_id' => $enrolledStudent->id,
+            'course_id' => $course->id,
+            'status' => Enrollment::STATUS_APPROVED,
+        ]);
+
+        $assignment = Assignment::create([
+            'course_topic_id' => $topic->id,
+            'title' => 'Assignment 1',
+            'order' => 1,
+        ]);
+
+        $file = AssignmentFile::create([
+            'assignment_id' => $assignment->id,
+            'file_path' => 'courses/assignments/guide.pdf',
+            'original_filename' => 'guide.pdf',
+        ]);
+
+        $url = '/api/files/assignments/' . $file->id;
+
+        Sanctum::actingAs($unenrolledStudent);
+        $this->getJson($url)->assertStatus(403);
+
+        Sanctum::actingAs($enrolledStudent);
+        $this->get($url)->assertStatus(200);
     }
 }

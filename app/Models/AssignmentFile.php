@@ -35,6 +35,10 @@ class AssignmentFile extends Model
      */
     public function getUrlAttribute(): string
     {
-        return asset('storage/' . $this->file_path);
+        if (empty($this->file_path)) {
+            return '#';
+        }
+
+        return route('api.files.assignment', ['id' => $this->id]);
     }
 }

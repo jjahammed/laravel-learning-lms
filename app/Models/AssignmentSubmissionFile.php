@@ -42,13 +42,6 @@ class AssignmentSubmissionFile extends Model
             return $path;
         }
 
-        /** @var FilesystemAdapter $disk */
-        $disk = Storage::disk('public');
-
-        if ($disk->exists($path)) {
-            return $disk->url($path);
-        }
-
-        return asset('storage/' . ltrim($path, '/'));
+        return route('api.files.assignment-submission', ['id' => $this->id]);
     }
 }

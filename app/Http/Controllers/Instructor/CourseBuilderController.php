@@ -892,7 +892,7 @@ class CourseBuilderController extends Controller
                                     if (!empty($filesToDelete)) {
                                         $filesToDeleteRecords = AssignmentFile::whereIn('id', $filesToDelete)->get();
                                         foreach ($filesToDeleteRecords as $fileToDelete) {
-                                            $this->fileUploadService->deleteFile($fileToDelete->file_path);
+                                            $this->fileUploadService->deletePrivateFile($fileToDelete->file_path);
                                         }
                                         AssignmentFile::whereIn('id', $filesToDelete)->delete();
                                     }
@@ -1095,7 +1095,7 @@ class CourseBuilderController extends Controller
                     })->with('files')->get();
                 foreach ($assignmentsToDeleteRecords as $assignment) {
                     foreach ($assignment->files as $file) {
-                        $this->fileUploadService->deleteFile($file->file_path);
+                        $this->fileUploadService->deletePrivateFile($file->file_path);
                     }
                 }
                 Assignment::whereIn('id', $assignmentsToDelete)

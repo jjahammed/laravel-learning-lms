@@ -51,4 +51,24 @@ class FileUploadServiceTest extends TestCase
 
         Storage::disk('local')->assertMissing($path);
     }
+
+    public function test_private_uploads_store_on_local_disk_only(): void
+    {
+        Storage::fake('local');
+        Storage::fake('public');
+        $service = new FileUploadService();
+
+        $submission = $service->uploadAssignmentSubmissionFile(UploadedFile::fake()->create('work.pdf', 50, 'application/pdf'));
+        $receipt = $service->uploadReceipt(UploadedFile::fake()->create('receipt.pdf', 50, 'application/pdf'));
+        $assignment = $service->uploadAssignmentFile(UploadedFile::fake()->create('prompt.pdf', 50, 'application/pdf'));
+
+        Storage::disk('local')->assertExists($submission['file_path']);
+        Storage::disk('public')->assertMissing($submission['file_path']);
+
+        Storage::disk('local')->assertExists($receipt);
+        Storage::disk('public')->assertMissing($receipt);
+
+        Storage::disk('local')->assertExists($assignment['file_path']);
+        Storage::disk('public')->assertMissing($assignment['file_path']);
+    }
 }

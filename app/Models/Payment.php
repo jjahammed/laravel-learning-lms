@@ -91,14 +91,7 @@ class Payment extends Model
             return null;
         }
 
-        /** @var \Illuminate\Filesystem\FilesystemAdapter $disk */
-        $disk = Storage::disk('public');
-
-        if (!$disk->exists($this->receipt_file)) {
-            return null;
-        }
-
-        return $disk->url($this->receipt_file);
+        return route('api.files.receipt', ['paymentId' => $this->id]);
     }
 
     public function isPending(): bool

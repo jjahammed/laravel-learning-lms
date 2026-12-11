@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AssignmentFile;
+use App\Models\AssignmentSubmissionFile;
 use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\Lesson;
+use App\Models\Payment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -66,6 +69,96 @@ class FileController extends Controller
         return new BinaryFileResponse($resolvedFile);
     }
 
+    /**
+     * Download an assignment submission file (student owner, approved course instructor, or admin only).
+     */
+    public function downloadAssignmentSubmission(Request $request, int $id)
+    {
+        $file = AssignmentSubmissionFile::with('assignmentSubmission.assignment.topic.course')->find($id);
+        $submission = $file?->assignmentSubmission;
+        $course = $submission?->assignment?->topic?->course;
+
+        if (!$file || !$submission || !$course || empty($file->file_path)) {
+            return response()->json(['error' => 'File not found.'], 404);
+        }
+
+        $user = $request->user();
+        $isAdmin = $this->isAdmin($user);
+        $isOwner = $user && (int) $submission->user_id === (int) $user->id;
+        $isApprovedInstructor = $user
+            && (int) $course->instructor_id === (int) $user->id
+            && (bool) ($user->is_approved ?? false);
+
+        if (!$isAdmin && !$isOwner && !$isApprovedInstructor) {
+            return response()->json(['error' => 'You are not authorized to access this file.'], 403);
+        }
+
+        $resolvedFile = $this->resolveSafeStoragePath($file->file_path, ['local']);
+        if (!$resolvedFile) {
+            return response()->json(['error' => 'File not found.'], 404);
+        }
+
+        return response()->download($resolvedFile, $file->original_filename ?: basename($resolvedFile));
+    }
+
+    /**
+     * Download a payment receipt (payment owner or admin only).
+     */
+    public function downloadReceipt(Request $request, int $paymentId)
+    {
+        $payment = Payment::with('enrollment')->find($paymentId);
+
+        if (!$payment || empty($payment->receipt_file)) {
+            return response()->json(['error' => 'Receipt not found.'], 404);
+        }
+
+        $user = $request->user();
+        $isAdmin = $this->isAdmin($user);
+        $isOwner = $user && $payment->enrollment && (int) $payment->enrollment->user_id === (int) $user->id;
+
+        if (!$isAdmin && !$isOwner) {
+            return response()->json(['error' => 'You are not authorized to access this receipt.'], 403);
+        }
+
+        $resolvedFile = $this->resolveSafeStoragePath($payment->receipt_file, ['local']);
+        if (!$resolvedFile) {
+            return response()->json(['error' => 'Receipt file not found.'], 404);
+        }
+
+        return response()->download($resolvedFile, basename($resolvedFile));
+    }
+
+    /**
+     * Download a course assignment material file (enrolled student, course instructor, or admin only).
+     */
+    public function downloadAssignmentFile(Request $request, int $id)
+    {
+        $file = AssignmentFile::with('assignment.topic.course')->find($id);
+        $course = $file?->assignment?->topic?->course;
+
+        if (!$file || !$course || empty($file->file_path)) {
+            return response()->json(['error' => 'File not found.'], 404);
+        }
+
+        $user = $request->user();
+        $isAuthorized = $this->isAdminOrCourseInstructor($user, $course)
+            || ($user && Enrollment::where('user_id', $user->id)
+                ->where('course_id', $course->id)
+                ->whereIn('status', [Enrollment::STATUS_APPROVED, Enrollment::STATUS_COMPLETED])
+                ->exists());
+
+        if (!$isAuthorized) {
+            return response()->json(['error' => 'You are not authorized to access this file.'], 403);
+        }
+
+        $resolvedFile = $this->resolveSafeStoragePath($file->file_path, ['local']);
+        if (!$resolvedFile) {
+            return response()->json(['error' => 'File not found.'], 404);
+        }
+
+        return response()->download($resolvedFile, $file->original_filename ?: basename($resolvedFile));
+    }
+
     protected function canAccessLesson($user, Lesson $lesson, Course $course): bool
     {
         if ($this->isAdminOrCourseInstructor($user, $course)) {
@@ -98,15 +191,22 @@ class FileController extends Controller
             ->exists();
     }
 
+    protected function isAdmin($user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        return ($user->role === 'admin') || (method_exists($user, 'hasRole') && $user->hasRole('admin'));
+    }
+
     protected function isAdminOrCourseInstructor($user, Course $course): bool
     {
         if (!$user) {
             return false;
         }
 
-        $isAdmin = ($user->role === 'admin') || (method_exists($user, 'hasRole') && $user->hasRole('admin'));
-
-        return $isAdmin || (int) $course->instructor_id === (int) $user->id;
+        return $this->isAdmin($user) || (int) $course->instructor_id === (int) $user->id;
     }
 
     /**

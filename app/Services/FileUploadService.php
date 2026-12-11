@@ -152,7 +152,7 @@ class FileUploadService
         }
 
         $filename = time() . '_' . Str::random(10) . '_' . $file->getClientOriginalName();
-        $path = $file->storeAs('courses/assignments', $filename, 'public');
+        $path = $file->storeAs('courses/assignments', $filename, 'local');
         
         return [
             'file_path' => $path,
@@ -181,7 +181,7 @@ class FileUploadService
         }
 
         $filename = time() . '_' . Str::random(10) . '.' . $file->getClientOriginalExtension();
-        $path = $file->storeAs('receipts', $filename, 'public');
+        $path = $file->storeAs('receipts', $filename, 'local');
         
         return $path;
     }
@@ -241,7 +241,7 @@ class FileUploadService
         }
 
         $filename = time() . '_' . Str::random(10) . '_' . $file->getClientOriginalName();
-        $path = $file->storeAs('assignment-submissions', $filename, 'public');
+        $path = $file->storeAs('assignment-submissions', $filename, 'local');
         
         return [
             'file_path' => $path,
@@ -279,6 +279,19 @@ class FileUploadService
      */
     public function deleteIntroVideo(?string $filepath): void
     {
+        $this->deleteFile($filepath, 'public');
+    }
+
+    /**
+     * Delete a private file (assignment, submission, receipt) from local storage (and any legacy public copy).
+     */
+    public function deletePrivateFile(?string $filepath): void
+    {
+        if (!$filepath) {
+            return;
+        }
+
+        $this->deleteFile($filepath, 'local');
         $this->deleteFile($filepath, 'public');
     }
 }
