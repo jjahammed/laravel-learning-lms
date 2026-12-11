@@ -254,7 +254,7 @@ class ChatService
                 continue;
             }
 
-            $path = $file->store('chat-attachments/' . $message->conversation_id, 'public');
+            $path = $file->store('chat-attachments/' . $message->conversation_id, 'local');
 
             ChatAttachment::create([
                 'chat_message_id' => $message->id,

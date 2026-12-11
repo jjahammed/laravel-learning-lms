@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use App\Models\QuizAttemptAnswer;
+use App\Services\FileUploadService;
 use Illuminate\Support\Facades\Validator;
 use Carbon\Carbon;
 
@@ -444,7 +445,7 @@ class StudentCourseController extends Controller
 
         $validator = Validator::make($request->all(), [
             'submission_text' => 'nullable|string',
-            'file' => 'nullable|file|max:10240', // 10MB max
+            'file' => 'nullable|file|mimes:pdf,doc,docx,ppt,pptx,zip,txt,jpg,jpeg,png,gif|max:10240', // 10MB max
         ]);
 
         if ($validator->fails()) {
@@ -469,21 +470,11 @@ class StudentCourseController extends Controller
                 'status' => 'pending', // Use constant if available
             ]);
 
-            // Handle File Upload (Simulated or implemented if FileUploadService available)
-            // For now, assume simplified or no file, or just store path if simple.
-            // In web controller, $this->fileUploadService is used. 
-            // We can implement basic storage here or ignore file for this MVP if strict on services.
-
-            // Basic File Upload Implementation:
             if ($request->hasFile('file')) {
-                $path = $request->file('file')->store('assignments', 'public');
+                $upload = app(FileUploadService::class)
+                    ->uploadAssignmentSubmissionFile($request->file('file'));
 
-                $submission->files()->create([
-                    'file_path' => $path,
-                    'original_filename' => $request->file('file')->getClientOriginalName(),
-                    'file_size' => $request->file('file')->getSize(),
-                    'mime_type' => $request->file('file')->getClientMimeType(),
-                ]);
+                $submission->files()->create($upload);
             }
 
             DB::commit();

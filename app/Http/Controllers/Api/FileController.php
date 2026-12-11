@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\AssignmentFile;
 use App\Models\AssignmentSubmissionFile;
+use App\Models\ChatAttachment;
 use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\Lesson;
 use App\Models\Payment;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -157,6 +159,63 @@ class FileController extends Controller
         }
 
         return response()->download($resolvedFile, $file->original_filename ?: basename($resolvedFile));
+    }
+
+    /**
+     * Download a chat attachment (conversation student or instructor participant only).
+     */
+    public function downloadChatAttachment(Request $request, int $id)
+    {
+        $attachment = ChatAttachment::with('message.conversation')->find($id);
+        $conversation = $attachment?->message?->conversation;
+
+        if (!$attachment || !$conversation || empty($attachment->file_path)) {
+            return response()->json(['error' => 'Attachment not found.'], 404);
+        }
+
+        $user = $request->user();
+        $isParticipant = $user && (
+            (int) $conversation->student_id === (int) $user->id
+            || (int) $conversation->instructor_id === (int) $user->id
+        );
+
+        if (!$isParticipant) {
+            return response()->json(['error' => 'You are not authorized to access this attachment.'], 403);
+        }
+
+        $resolvedFile = $this->resolveSafeStoragePath($attachment->file_path, ['local']);
+        if (!$resolvedFile) {
+            return response()->json(['error' => 'Attachment file not found.'], 404);
+        }
+
+        return response()->download($resolvedFile, $attachment->file_name ?: basename($resolvedFile));
+    }
+
+    /**
+     * Download an instructor resume (instructor owner or admin only).
+     */
+    public function downloadResume(Request $request, int $userId)
+    {
+        $instructor = User::find($userId);
+
+        if (!$instructor || empty($instructor->resume)) {
+            return response()->json(['error' => 'Resume not found.'], 404);
+        }
+
+        $user = $request->user();
+        $isOwner = $user && (int) $instructor->id === (int) $user->id;
+        $isAdmin = $this->isAdmin($user);
+
+        if (!$isOwner && !$isAdmin) {
+            return response()->json(['error' => 'You are not authorized to access this resume.'], 403);
+        }
+
+        $resolvedFile = $this->resolveSafeStoragePath($instructor->resume, ['local']);
+        if (!$resolvedFile) {
+            return response()->json(['error' => 'Resume file not found.'], 404);
+        }
+
+        return response()->download($resolvedFile, basename($resolvedFile));
     }
 
     protected function canAccessLesson($user, Lesson $lesson, Course $course): bool

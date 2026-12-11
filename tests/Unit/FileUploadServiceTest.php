@@ -61,6 +61,7 @@ class FileUploadServiceTest extends TestCase
         $submission = $service->uploadAssignmentSubmissionFile(UploadedFile::fake()->create('work.pdf', 50, 'application/pdf'));
         $receipt = $service->uploadReceipt(UploadedFile::fake()->create('receipt.pdf', 50, 'application/pdf'));
         $assignment = $service->uploadAssignmentFile(UploadedFile::fake()->create('prompt.pdf', 50, 'application/pdf'));
+        $resume = $service->uploadResume(UploadedFile::fake()->create('cv.pdf', 50, 'application/pdf'));
 
         Storage::disk('local')->assertExists($submission['file_path']);
         Storage::disk('public')->assertMissing($submission['file_path']);
@@ -70,6 +71,9 @@ class FileUploadServiceTest extends TestCase
 
         Storage::disk('local')->assertExists($assignment['file_path']);
         Storage::disk('public')->assertMissing($assignment['file_path']);
+
+        Storage::disk('local')->assertExists($resume);
+        Storage::disk('public')->assertMissing($resume);
     }
 
     public function test_upload_rejects_spoofed_extension_with_disallowed_mime(): void

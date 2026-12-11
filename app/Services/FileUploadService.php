@@ -50,7 +50,7 @@ class FileUploadService
             'Resume size must be less than 10MB'
         );
 
-        return $file->storeAs('instructors/resumes', $filename, 'public');
+        return $file->storeAs('instructors/resumes', $filename, 'local');
     }
 
     /**

@@ -221,7 +221,7 @@
 
                                         @if ($instructor->resume)
                                             <div class="mt-3">
-                                                <a href="{{ asset('storage/' . $instructor->resume) }}" target="_blank"
+                                                <a href="{{ route('api.files.resume', ['userId' => $instructor->id]) }}" target="_blank"
                                                     class="btn btn-primary">
                                                     <i class="fas fa-download"></i> Download Resume
                                                 </a>

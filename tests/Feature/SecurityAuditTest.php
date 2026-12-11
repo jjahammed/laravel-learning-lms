@@ -6,6 +6,8 @@ use App\Models\Assignment;
 use App\Models\AssignmentFile;
 use App\Models\AssignmentSubmission;
 use App\Models\AssignmentSubmissionFile;
+use App\Models\ChatAttachment;
+use App\Models\Conversation;
 use App\Models\Course;
 use App\Models\CourseTopic;
 use App\Models\Enrollment;
@@ -156,6 +158,7 @@ class SecurityAuditTest extends TestCase
         Schema::table('users', function (Blueprint $table) {
             $table->boolean('is_approved')->default(true);
             $table->text('bio')->nullable();
+            $table->string('resume')->nullable();
         });
 
         Schema::create('assignments', function (Blueprint $table) {
@@ -183,7 +186,35 @@ class SecurityAuditTest extends TestCase
             $table->unsignedBigInteger('assignment_id');
             $table->unsignedBigInteger('user_id');
             $table->unsignedBigInteger('enrollment_id')->nullable();
+            $table->text('submission_text')->nullable();
+            $table->timestamp('submitted_at')->nullable();
             $table->string('status')->default('submitted');
+            $table->timestamps();
+        });
+
+        Schema::create('lesson_progress', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id');
+            $table->unsignedBigInteger('lesson_id');
+            $table->unsignedBigInteger('enrollment_id')->nullable();
+            $table->boolean('is_completed')->default(false);
+            $table->timestamps();
+        });
+
+        Schema::create('quizzes', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('course_topic_id');
+            $table->string('title');
+            $table->integer('order')->default(0);
+            $table->timestamps();
+        });
+
+        Schema::create('quiz_attempts', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id');
+            $table->unsignedBigInteger('quiz_id');
+            $table->unsignedBigInteger('enrollment_id')->nullable();
+            $table->string('status')->default('completed');
             $table->timestamps();
         });
 
@@ -194,6 +225,36 @@ class SecurityAuditTest extends TestCase
             $table->string('original_filename')->nullable();
             $table->string('file_size')->nullable();
             $table->string('mime_type')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('conversations', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('student_id');
+            $table->unsignedBigInteger('instructor_id');
+            $table->boolean('is_accepted')->default(true);
+            $table->boolean('is_closed')->default(false);
+            $table->timestamp('last_message_at')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('chat_messages', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('conversation_id');
+            $table->unsignedBigInteger('sender_id');
+            $table->text('body')->nullable();
+            $table->boolean('is_read')->default(false);
+            $table->timestamp('read_at')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('chat_attachments', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('chat_message_id');
+            $table->string('file_name');
+            $table->string('file_path');
+            $table->string('file_type')->nullable();
+            $table->unsignedBigInteger('file_size')->default(0);
             $table->timestamps();
         });
     }
@@ -701,6 +762,135 @@ class SecurityAuditTest extends TestCase
         $this->getJson($url)->assertStatus(403);
 
         Sanctum::actingAs($enrolledStudent);
+        $this->get($url)->assertStatus(200);
+    }
+
+    public function test_assignment_submission_upload_uses_private_storage(): void
+    {
+        Storage::fake('local');
+        Storage::fake('public');
+
+        [$instructor, $course] = $this->createCourseWithLesson();
+        $topic = CourseTopic::where('course_id', $course->id)->first();
+        $student = User::factory()->create(['role' => 'student']);
+
+        Enrollment::create([
+            'user_id' => $student->id,
+            'course_id' => $course->id,
+            'status' => Enrollment::STATUS_APPROVED,
+        ]);
+
+        $assignment = Assignment::create([
+            'course_topic_id' => $topic->id,
+            'title' => 'Upload Assignment',
+            'order' => 1,
+        ]);
+
+        Sanctum::actingAs($student);
+
+        $file = \Illuminate\Http\UploadedFile::fake()->create('homework.pdf', 100, 'application/pdf');
+
+        $response = $this->post('/api/user/courses/' . $course->id . '/assignments/' . $assignment->id . '/submit', [
+            'submission_text' => 'Here is my submission',
+            'file' => $file,
+        ], ['Accept' => 'application/json']);
+
+        $response->assertStatus(200)
+            ->assertJson(['success' => true]);
+
+        $submissionFile = AssignmentSubmissionFile::firstOrFail();
+
+        Storage::disk('local')->assertExists($submissionFile->file_path);
+        Storage::disk('public')->assertMissing($submissionFile->file_path);
+
+        // Authorized student owner can download via protected endpoint
+        $this->get('/api/files/assignment-submissions/' . $submissionFile->id)
+            ->assertStatus(200);
+
+        // Approved course instructor can also download
+        Sanctum::actingAs($instructor);
+        $this->get('/api/files/assignment-submissions/' . $submissionFile->id)
+            ->assertStatus(200);
+    }
+
+    public function test_chat_attachment_private_storage_and_participant_authorization(): void
+    {
+        Storage::fake('local');
+        Storage::fake('public');
+
+        $student = User::factory()->create(['role' => 'student']);
+        $instructor = User::factory()->create(['role' => 'instructor', 'is_approved' => true]);
+        $outsider = User::factory()->create(['role' => 'student']);
+
+        $conversation = Conversation::create([
+            'student_id' => $student->id,
+            'instructor_id' => $instructor->id,
+            'is_accepted' => true,
+            'is_closed' => false,
+        ]);
+
+        $uploaded = \Illuminate\Http\UploadedFile::fake()->create('notes.pdf', 50, 'application/pdf');
+
+        $chatService = app(\App\Services\ChatService::class);
+        $message = $chatService->sendMessage($conversation->id, $student->id, 'See attached', [$uploaded]);
+
+        $attachment = ChatAttachment::where('chat_message_id', $message->id)->firstOrFail();
+
+        Storage::disk('local')->assertExists($attachment->file_path);
+        Storage::disk('public')->assertMissing($attachment->file_path);
+
+        $this->assertStringContainsString('/api/files/chat-attachments/' . $attachment->id, $attachment->url);
+        $this->assertStringNotContainsString('/storage/', $attachment->url);
+
+        $url = '/api/files/chat-attachments/' . $attachment->id;
+
+        // Unauthenticated denied
+        $this->getJson($url)->assertStatus(401);
+
+        // Participant outside this conversation denied
+        Sanctum::actingAs($outsider);
+        $this->getJson($url)->assertStatus(403);
+
+        // Conversation student allowed
+        Sanctum::actingAs($student);
+        $this->get($url)->assertStatus(200);
+
+        // Conversation instructor allowed
+        Sanctum::actingAs($instructor);
+        $this->get($url)->assertStatus(200);
+    }
+
+    public function test_instructor_resume_private_storage_and_authorization(): void
+    {
+        Storage::fake('local');
+        Storage::fake('public');
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $instructor = User::factory()->create(['role' => 'instructor', 'is_approved' => true]);
+        $otherUser = User::factory()->create(['role' => 'student']);
+
+        $service = new \App\Services\FileUploadService();
+        $resumePath = $service->uploadResume(\Illuminate\Http\UploadedFile::fake()->create('cv.pdf', 50, 'application/pdf'));
+        $instructor->update(['resume' => $resumePath]);
+
+        Storage::disk('local')->assertExists($resumePath);
+        Storage::disk('public')->assertMissing($resumePath);
+
+        $url = '/api/files/resumes/' . $instructor->id;
+
+        // Unauthenticated denied
+        $this->getJson($url)->assertStatus(401);
+
+        // Other user denied
+        Sanctum::actingAs($otherUser);
+        $this->getJson($url)->assertStatus(403);
+
+        // Instructor owner allowed
+        Sanctum::actingAs($instructor);
+        $this->get($url)->assertStatus(200);
+
+        // Admin allowed
+        Sanctum::actingAs($admin);
         $this->get($url)->assertStatus(200);
     }
 }

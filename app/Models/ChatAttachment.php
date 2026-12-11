@@ -27,11 +27,15 @@ class ChatAttachment extends Model
     }
 
     /**
-     * Get the public URL for this attachment.
+     * Get the authenticated download URL for this attachment.
      */
     public function getUrlAttribute(): string
     {
-        return asset('storage/' . $this->file_path);
+        if (empty($this->file_path)) {
+            return '#';
+        }
+
+        return route('api.files.chat-attachment', ['id' => $this->id]);
     }
 
     /**

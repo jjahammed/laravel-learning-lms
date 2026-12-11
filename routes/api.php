@@ -100,6 +100,8 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::get('/files/assignment-submissions/{id}', [FileController::class, 'downloadAssignmentSubmission'])->name('api.files.assignment-submission');
     Route::get('/files/receipts/{paymentId}', [FileController::class, 'downloadReceipt'])->name('api.files.receipt');
     Route::get('/files/assignments/{id}', [FileController::class, 'downloadAssignmentFile'])->name('api.files.assignment');
+    Route::get('/files/chat-attachments/{id}', [FileController::class, 'downloadChatAttachment'])->name('api.files.chat-attachment');
+    Route::get('/files/resumes/{userId}', [FileController::class, 'downloadResume'])->name('api.files.resume');
     Route::get('/user/courses/{course}/learn', [StudentCourseController::class, 'show']);
     // ...
     Route::get('/user/courses/{course}/lessons/{lesson}', [StudentCourseController::class, 'loadLesson']);
