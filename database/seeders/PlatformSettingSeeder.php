@@ -33,7 +33,7 @@ class PlatformSettingSeeder extends Seeder
                 'group' => 'platform',
                 'type' => 'array',
                 'value' => [
-                    'site_name' => config('app.name', 'EduEx'),
+                    'site_name' => config('app.name', 'jjlearning'),
                     'tagline' => 'Empower your learning journey',
                     'timezone' => config('app.timezone', 'UTC'),
                     'default_language' => config('app.locale', 'en'),
@@ -61,7 +61,7 @@ class PlatformSettingSeeder extends Seeder
                     'username' => config('mail.mailers.smtp.username', ''),
                     'password' => null,
                     'from_address' => config('mail.from.address', 'noreply@example.com'),
-                    'from_name' => config('mail.from.name', config('app.name', 'EduEx')),
+                    'from_name' => config('mail.from.name', config('app.name', 'jjlearning')),
                 ],
             ],
             'account_deletion.preferences' => [

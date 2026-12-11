@@ -36,7 +36,7 @@ return [
                         'label' => 'Application Name',
                         'rules' => 'required|string|max:50',
                         'type' => 'text',
-                        'default' => 'EduEx',
+                        'default' => 'jjlearning',
                     ],
                     'APP_ENV' => [
                         'label' => 'Environment',
@@ -101,7 +101,7 @@ return [
                         'label' => 'Database',
                         'rules' => 'required_unless:DB_CONNECTION,sqlite|string|max:100',
                         'type' => 'text',
-                        'default' => 'eduex',
+                        'default' => 'jjlearning',
                     ],
                     'DB_USERNAME' => [
                         'label' => 'Username',
@@ -227,7 +227,7 @@ return [
                         'label' => 'From Name',
                         'rules' => 'required|string|max:100',
                         'type' => 'text',
-                        'default' => 'EduEx',
+                        'default' => 'jjlearning',
                     ],
                 ],
             ],

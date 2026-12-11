@@ -1,7 +1,7 @@
 @extends('setup.layout')
 
 @section('content')
-    <h2>Welcome to the EduEx installer</h2>
+    <h2>Welcome to the jjlearning installer</h2>
     <p class="setup-lead">
         This guided wizard will help you verify your server, configure the application and prepare the database so you
         can start using the platform in minutes.

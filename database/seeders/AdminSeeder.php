@@ -17,7 +17,7 @@ class AdminSeeder extends Seeder
     {
         $accounts = [
             [
-                'email' => 'admin@eduex.com',
+                'email' => 'admin@jjlearning.com',
                 'name' => 'Admin User',
                 'email_verified_at' => now(),
                 'role' => 'admin',
@@ -27,7 +27,7 @@ class AdminSeeder extends Seeder
                 'meta' => [],
             ],
             [
-                'email' => 'instructor@eduex.com',
+                'email' => 'instructor@jjlearning.com',
                 'name' => 'Demo Instructor',
                 'email_verified_at' => now(),
                 'role' => 'instructor',
@@ -39,7 +39,7 @@ class AdminSeeder extends Seeder
                 ],
             ],
             [
-                'email' => 'student@eduex.com',
+                'email' => 'student@jjlearning.com',
                 'name' => 'Demo Student',
                 'email_verified_at' => now(),
                 'role' => 'student',

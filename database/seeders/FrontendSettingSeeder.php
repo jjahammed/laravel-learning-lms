@@ -13,13 +13,13 @@ class FrontendSettingSeeder extends Seeder
     public function run(): void
     {
         FrontendSetting::setValue('footer.branding', [
-            'about_text' => 'Eduex connects learners with expert instructors through engaging online and in-person experiences.',
+            'about_text' => 'jjlearning connects learners with expert instructors through engaging online and in-person experiences.',
             'tagline' => 'Inspiring learning for every stage of life.',
-            'copyright' => '© ' . date('Y') . ' Eduex. All rights reserved.',
+            'copyright' => '© ' . date('Y') . ' jjlearning. All rights reserved.',
         ]);
 
         FrontendSetting::setValue('footer.contact', [
-            'email' => 'hello@eduex.com',
+            'email' => 'hello@jjlearning.com',
             'phone' => '+1 (800) 555-1234',
             'address' => '371 7th Ave, New York, NY 10001',
             'hours' => 'Mon - Fri: 9:00am - 6:00pm ET',
@@ -28,17 +28,17 @@ class FrontendSettingSeeder extends Seeder
         FrontendSetting::setValue('footer.social_links', [
             [
                 'label' => 'Follow on Facebook',
-                'url' => 'https://facebook.com/eduex',
+                'url' => 'https://facebook.com/jjlearning',
                 'icon' => 'fab fa-facebook-f',
             ],
             [
                 'label' => 'Follow on Twitter',
-                'url' => 'https://twitter.com/eduex',
+                'url' => 'https://twitter.com/jjlearning',
                 'icon' => 'fab fa-twitter',
             ],
             [
                 'label' => 'Connect on LinkedIn',
-                'url' => 'https://linkedin.com/company/eduex',
+                'url' => 'https://linkedin.com/company/jjlearning',
                 'icon' => 'fab fa-linkedin-in',
             ],
         ]);
@@ -64,8 +64,8 @@ class FrontendSettingSeeder extends Seeder
 
         FrontendSetting::setValue('pages.seo.meta', [
             'home' => [
-                'title' => 'Eduex',
-                'description' => 'Join Eduex to access premium online courses, expert instructors, and immersive learning experiences tailored to every stage of your education.',
+                'title' => 'jjlearning',
+                'description' => 'Join jjlearning to access premium online courses, expert instructors, and immersive learning experiences tailored to every stage of your education.',
             ],
             'courses' => [
                 'title' => 'Browse Courses',
@@ -73,15 +73,15 @@ class FrontendSettingSeeder extends Seeder
             ],
             'faq' => [
                 'title' => 'Frequently Asked Questions',
-                'description' => 'Find answers to popular questions about Eduex courses, certifications, instructors, pricing, and support.',
+                'description' => 'Find answers to popular questions about jjlearning courses, certifications, instructors, pricing, and support.',
             ],
             'about' => [
-                'title' => 'About Eduex',
-                'description' => 'Discover Eduex’s mission, values, and the people behind our platform committed to transforming education for everyone.',
+                'title' => 'About jjlearning',
+                'description' => 'Discover jjlearning’s mission, values, and the people behind our platform committed to transforming education for everyone.',
             ],
             'events' => [
                 'title' => 'Upcoming Events & Workshops',
-                'description' => 'Explore upcoming Eduex events, workshops, and live sessions designed to accelerate your learning journey.',
+                'description' => 'Explore upcoming jjlearning events, workshops, and live sessions designed to accelerate your learning journey.',
             ],
             'instructors' => [
                 'title' => 'Meet Our Instructors',
@@ -97,19 +97,19 @@ class FrontendSettingSeeder extends Seeder
             ],
             'testimonials' => [
                 'title' => 'Student Testimonials',
-                'description' => 'Hear from learners who have transformed their skills through Eduex courses and mentorship.',
+                'description' => 'Hear from learners who have transformed their skills through jjlearning courses and mentorship.',
             ],
             'privacy-policy' => [
                 'title' => 'Privacy Policy',
-                'description' => 'Read our privacy policy to understand how we collect, use, and protect your personal information when you use Eduex.',
+                'description' => 'Read our privacy policy to understand how we collect, use, and protect your personal information when you use jjlearning.',
             ],
             'terms-and-conditions' => [
                 'title' => 'Terms of Service',
-                'description' => 'Review our terms of service to learn about your rights and responsibilities when using Eduex services.',
+                'description' => 'Review our terms of service to learn about your rights and responsibilities when using jjlearning services.',
             ],
             'gdpr-compliance' => [
                 'title' => 'GDPR Compliance',
-                'description' => 'Learn about how Eduex complies with GDPR regulations to protect your privacy and data security.',
+                'description' => 'Learn about how jjlearning complies with GDPR regulations to protect your privacy and data security.',
             ],
         ]);
 
@@ -153,7 +153,7 @@ class FrontendSettingSeeder extends Seeder
                 'icon' => 'fa-light fa-envelope',
                 'label' => 'Send us an email',
                 'type' => 'email',
-                'value' => 'hello@eduex.com',
+                'value' => 'hello@jjlearning.com',
             ],
             [
                 'icon' => 'fa-light fa-location-dot',
@@ -173,8 +173,8 @@ class FrontendSettingSeeder extends Seeder
             'heading' => 'Send us a message',
             'description' => 'Let us know how we can help. We usually respond within one business day.',
             'submit_label' => 'Send Message',
-            'success_message' => 'Thank you for contacting Eduex. We will reach out shortly!',
-            'subject_prefix' => '[Eduex Contact]',
+            'success_message' => 'Thank you for contacting jjlearning. We will reach out shortly!',
+            'subject_prefix' => '[jjlearning Contact]',
         ]);
 
         FrontendSetting::setValue('pages.contact.map', [
@@ -200,7 +200,7 @@ class FrontendSettingSeeder extends Seeder
         FrontendSetting::setValue('pages.home.blog', [
             'title' => 'Our Blogs',
             'subtitle' => 'Insights from instructors & industry experts',
-            'description' => 'Stay updated with the latest learning guides, course launches, and trends from across the Eduex community.',
+            'description' => 'Stay updated with the latest learning guides, course launches, and trends from across the jjlearning community.',
         ]);
 
         FrontendSetting::setValue('pages.home.about', [
@@ -262,10 +262,10 @@ class FrontendSettingSeeder extends Seeder
         FrontendSetting::setValue('pages.about.hero', [
             'subheading' => 'About Us',
             'heading' => 'Transforming Learning Into Lasting Impact',
-            'description' => 'Eduex is a learning platform built for growth. We pair committed instructors with curious learners, crafting programs that inspire action, unlock career opportunities, and deliver measurable outcomes.',
+            'description' => 'jjlearning is a learning platform built for growth. We pair committed instructors with curious learners, crafting programs that inspire action, unlock career opportunities, and deliver measurable outcomes.',
             'cta_label' => 'Explore Courses',
             'cta_url' => route('courses'),
-            'author_name' => 'Eduex Team',
+            'author_name' => 'jjlearning Team',
             'author_title' => 'Committed to lifelong learning',
         ]);
 

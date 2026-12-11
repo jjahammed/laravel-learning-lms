@@ -47,7 +47,7 @@
                             <input type="text" id="copyright" name="copyright"
                                 value="{{ old('copyright', $branding['copyright'] ?? '') }}"
                                 class="form-control @error('copyright') is-invalid @enderror"
-                                placeholder="© {{ date('Y') }} Eduex. All rights reserved.">
+                                placeholder="© {{ date('Y') }} jjlearning. All rights reserved.">
                             @error('copyright')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror

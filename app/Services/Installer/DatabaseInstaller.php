@@ -28,6 +28,11 @@ class DatabaseInstaller
             $name = $command['command'];
             $options = $command['options'] ?? [];
 
+            // Avoid overwriting an existing APP_KEY mid-request, which kills `php artisan serve` and invalidates the session.
+            if ($name === 'key:generate' && filled(config('app.key'))) {
+                continue;
+            }
+
             try {
                 Artisan::call($name, $options, $output);
             } catch (Exception $exception) {

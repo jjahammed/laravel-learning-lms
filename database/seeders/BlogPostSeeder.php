@@ -25,13 +25,13 @@ class BlogPostSeeder extends Seeder
                 'title' => 'Fostering Creativity in Early Childhood Education',
                 'slug' => 'fostering-creativity-in-early-childhood-education',
                 'category' => 'Education',
-                'author_name' => 'Eduex Editorial',
+                'author_name' => 'jjlearning Editorial',
                 'excerpt' => 'Explore how the “Beyond the Screen” marketplace reimagines digital product experiences for young learners and educators alike.',
                 'content' => <<<'HTML'
 <p>In the realm of digital innovation, the demand for creative and immersive experiences extends far beyond the confines of the screen. At Rethink, we are excited to unveil our latest project, the “Beyond the Screen Digital Products Marketplace,” a platform where the boundaries of digital design are transcended. In this blog post, we delve into the intricate process of crafting the design for this groundbreaking marketplace that takes users on a journey beyond conventional digital experiences.</p>
 <p>The vision behind the “Beyond the Screen” marketplace was clear from the start – to redefine the way users interact with digital products. We envisioned a space where users could not only browse and purchase digital goods but also immerse themselves in a visually captivating environment that tells a story with every interaction.</p>
 <blockquote>
-    <p>“Eduex team quickly understood our business requirements and were proactive and flexible with our ongoing support developments. You can definitely trust them for complex projects.”</p>
+    <p>“jjlearning team quickly understood our business requirements and were proactive and flexible with our ongoing support developments. You can definitely trust them for complex projects.”</p>
     <footer>─ Tondu Porter</footer>
 </blockquote>
 <p>The cornerstone of our design philosophy for the marketplace was a deep understanding of user needs and behaviors. We conducted extensive user research to identify pain points in existing digital marketplaces and sought to address these through thoughtful design solutions.</p>

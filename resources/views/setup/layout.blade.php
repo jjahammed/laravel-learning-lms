@@ -4,14 +4,14 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Setup Wizard &ndash; {{ config('app.name', 'EduEx') }}</title>
+    <title>Setup Wizard &ndash; {{ config('app.name', 'jjlearning') }}</title>
     <link rel="stylesheet" href="{{ asset('setup/setup.css') }}">
 </head>
 
 <body>
     <div class="setup-shell">
         <header class="setup-header">
-            <h1 class="setup-title">{{ config('app.name', 'EduEx') }} &mdash; Setup Wizard</h1>
+            <h1 class="setup-title">{{ config('app.name', 'jjlearning') }} &mdash; Setup Wizard</h1>
             <p class="setup-subtitle">Follow the guided steps to configure your platform.</p>
         </header>
 

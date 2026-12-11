@@ -27,11 +27,11 @@ class FinalController extends SetupController
 
         $demoUsers = User::query()
             ->whereIn('email', [
-                'admin@eduex.com',
-                'instructor@eduex.com',
-                'student@eduex.com',
+                'admin@jjlearning.com',
+                'instructor@jjlearning.com',
+                'student@jjlearning.com',
             ])
-            ->orderByRaw("FIELD(email, 'admin@eduex.com', 'instructor@eduex.com', 'student@eduex.com')")
+            ->orderByRaw("FIELD(email, 'admin@jjlearning.com', 'instructor@jjlearning.com', 'student@jjlearning.com')")
             ->get(['name', 'email', 'role'])
             ->map(function (User $user) {
                 return [
